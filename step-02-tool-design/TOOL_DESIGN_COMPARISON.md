@@ -1,0 +1,11 @@
+# Good vs. Bad MCP Tool Design Comparison
+
+| Dimension | Bad Design (`manage_data` in `src/bad-tool-example.ts`) | Good Design (`list_notes`, `get_note`, `create_note`, `delete_note` in `src/index.ts`) | Why the Good Version Gets Called Correctly |
+| :--- | :--- | :--- | :--- |
+| **Tool Name** | `manage_data` (vague, generic) | `list_notes`, `get_note`, `create_note`, `delete_note` | Clients like claude.ai search tool names using words from the user's request ("note", "list", "delete"). Domain-specific verbs + nouns match user intent directly. |
+| **Description** | Missing | Clear summary + explicit "Use this when..." guidance | The model never reads server code; descriptions act as prompts telling it when and why to pick each tool. |
+| **Granularity** | One overloaded mega-tool with `action: z.string()` | Four focused single-purpose tools | Separate tools allow distinct input schemas, clear descriptions, and per-action safety hints instead of mixing reads and deletes together. |
+| **Input Schema** | Loose `z.string()` with no limits or enums | Tight Zod schemas with `.trim()`, `.min()`, `.max()`, and `NoteCategoryEnum` | Constrained schemas reject invalid inputs early and guide the model toward valid arguments on the first call. |
+| **Output Shape** | Raw stringified JSON inside `text` | `structuredContent` matching `outputSchema` + short human-readable summary | Hosts and UIs can parse `structuredContent` reliably while the model gets a concise text summary without wasting context tokens. |
+| **Annotations** | None | `readOnlyHint: true` on read tools; `destructiveHint: true` on `delete_note` | Hosts (Claude and ChatGPT) can auto-allow safe read calls while prompting the user for confirmation before permanent deletion. |
+| **Error Handling** | Throws opaque `ERR_BAD_REQ` | Returns `{ isError: true }` with actionable next steps (e.g., "Call `list_notes` first") | Recoverable errors tell the model how to self-correct on its next turn instead of looking like a crashed server. |
