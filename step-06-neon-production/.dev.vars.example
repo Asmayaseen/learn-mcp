@@ -1,0 +1,3 @@
+DATABASE_URL="postgresql://stockroom_connector:CHANGE_ME@ep-your-dev-branch.us-east-1.aws.neon.tech/neondb?sslmode=require"
+BETTER_AUTH_URL="http://localhost:8787"
+BETTER_AUTH_SECRET="replace-with-random-32-char-secret"
