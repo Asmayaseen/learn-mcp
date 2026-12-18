@@ -1,74 +1,76 @@
-# Step 11: Per-User State with Durable Objects
+# Step 09: Generative UI with MCP Apps
 
-Some state can't wait a minute to be consistent and doesn't belong in the business database: a draft order a user builds over several tool calls, or a count of how many times they called a write tool this minute. Your MCP server keeps that kind of state in Cloudflare Durable Objects. A Durable Object is one named object (for example, one per user) with its own storage, and every request for that name reaches the same object, so reads and writes are strongly consistent. The objects are defined and bound inside the same Worker that serves `/mcp`, and the server's tools call them.
+Give the server a face. Tools return interactive React widgets (tables, charts, forms) that render inside the chat in Claude and ChatGPT, and the model picks which widget to show based on what the user asked.
 
-> 🏬 **Stockroom's ask:** Reps build an order over several messages, and one customer's script once hammered the write tools. Stockroom wants a draft order that survives between messages and an exact per-user rate limit.
+> 🏬 **Stockroom's ask:** Customers' staff find long text tables hard to read in a chat. Stockroom wants real screens (an orders table, a sales chart, an order form) that appear in Claude and ChatGPT when someone asks.
 
 ## Learn first
 
 This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
 
-> **Note:** The book mentions Durable Objects only in passing (in the connectors field guide), not in a lesson yet. The lessons below give the ideas this step relies on. Use the [Durable Objects docs](https://developers.cloudflare.com/durable-objects/) for the feature itself.
-
-- [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why the Worker keeps nothing in memory, and why state needs a shared place every copy can reach.
-- [17.9 How do you charge for a connector?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/charging-for-a-connector/). A plan check on every call, which needs an exact per-user count.
-- [18.11 Can one company's answer reach another by accident?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/one-order-slip-per-request/). Nothing on a shared note, and where call counts for rate limits belong.
-- *Optional:* [19.9 What if the last call's company is still set?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/one-company-per-transaction/). Keeping one user's state from leaking into another's.
+- [20.1 What is an MCP extension?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/what-an-mcp-extension-is/). Extensions, their stages and fallbacks.
+- [20.2 When does a screen beat text?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/when-a-screen-beats-text/). When a widget is worth it.
+- [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/). The `ui://` resource, the tool pointer, the sandbox and messaging.
+- [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/). What the iframe can and cannot do.
+- [20.9 What if the AI app shows no screens?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/a-text-answer-behind-every-screen/). Making the same widget work in Claude and ChatGPT.
 
 **Official docs.** Keep these open while you build:
 
-- [Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/). Naming, storage, consistency and alarms.
-- [Cloudflare: rate limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Cloudflare's built-in alternative for simple rate limits, to compare with your own. Its counts are approximate and kept per location, so it can't give an exact per-user limit.
-- [Cloudflare: MCP handler API](https://developers.cloudflare.com/agents/model-context-protocol/apis/handler-api/). Why the stateless handler keeps no session, and where cross-request data should live instead (a Durable Object is one of the answers).
+- [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview). The standard for interactive UI in MCP.
+- [MCP Apps: build an app](https://modelcontextprotocol.io/extensions/apps/build). Registering `ui://` resources and linking them to tools.
+- [Extensions client support matrix](https://modelcontextprotocol.io/extensions/client-matrix). Which clients render MCP Apps today.
+
+**Optional viewing.** Not required, and it adds nothing to the submission checklist:
+
+- [Generative UI for any agent, anywhere: A2UI, AG-UI, MCP Apps, and more](https://www.youtube.com/watch?v=UsMDkEsR-ok) (Google Cloud Tech, a Google Cloud Next 2026 session; the speakers include Ido Salomon, a co-creator of MCP Apps). A survey of the ways an agent can show an interface, MCP Apps among them, with a comparison of when to use which. Watch it for the MCP Apps part and the comparison. The talk also covers A2UI and AG-UI, which need a chat front end you host yourself. This bootcamp teaches MCP Apps only, on purpose: they render inside the AI apps your clients already use, Claude and ChatGPT, through one open standard, so you build no front end of your own. The other approaches are worth knowing about, but they don't change what you build in this step.
 
 ## Why this step matters
 
-Client servers need limits and multi-call flows: "no more than 20 orders a minute", "build the order, review it, then submit". Workers KV is too slow to agree with itself for this, and Neon is the wrong place for short-lived drafts and counters. Durable Objects give each user their own consistent little store right next to your server. Your `/mcp` handler stays stateless, as Cloudflare's handler docs recommend: the Durable Object holds application state behind the verified user ID, not an MCP session.
+Text is a poor interface for data. MCP Apps is the open standard for interactive UI in MCP: the server ships an HTML/JS app as a `ui://` resource, and the host renders it in a sandboxed frame. Building with the standard `@modelcontextprotocol/ext-apps` APIs, and nothing client-specific, lets one server work in both Claude and ChatGPT.
 
-## Why this technology in an MCP server: Cloudflare Durable Objects
+## Why this technology in an MCP server: MCP Apps (interactive UI in the chat)
 
-- **What it is.** A Durable Object is a named instance of a class, such as one per user, with its own storage. Every request for that name reaches the same object, so its reads and writes are strongly consistent, and it can set alarms.
-- **Why an MCP server uses it.** The Worker is stateless and KV can be briefly out of date, but some MCP state must be exact: a draft order built over several tool calls, a rate limit, a user's event subscriptions. A Durable Object gives each user that exact state right next to your server. Cloudflare's handler docs point to Durable Objects for exactly this: durable data behind an authenticated handle, while the MCP handler itself stays stateless.
-- **What it solves.** Lost or conflicting state across tool calls, and limits that two parallel calls could both slip past.
-- **Alternatives.** Rows in Postgres with locking (slower and adds database load), an external store such as Redis, or Cloudflare's built-in rate-limiting binding for simple limits (approximate and counted per location, not exact).
+- **What it is.** MCP Apps is the MCP extension for interactive UI. The server registers an HTML/JS app as a `ui://` resource, a tool points to it, and the host renders it in a sandboxed frame inside the chat. It grew out of the community's MCP-UI project and OpenAI's Apps SDK, and it was MCP's first official extension, so the same app works in ChatGPT, Claude, Goose and Visual Studio Code. Real products already ship this way: AllTrails, for example, shows hikes on a map right in the chat ([MCP blog](https://blog.modelcontextprotocol.io/posts/mcp-turns-two/)). We build the apps with React.
+- **Why an MCP server uses it.** Text is a poor way to show a table of orders, a chart or a form. MCP Apps lets a tool return a real interface in Claude and ChatGPT, built once with the standard APIs, and lets the widget call tools back through the host.
+- **What it solves.** Users get screens they can read and act on without leaving the chat, and you ship one UI that works in both major clients instead of building a separate web app.
+- **Alternatives.** Client-specific APIs such as ChatGPT-only `window.openai` calls (we avoid them to stay portable), markdown tables or images in text replies, or a separate web app that users have to switch to.
 
-**In the Agent Factory Stack.** Durable Objects are one of the Cloudflare services the stack adds only when a step needs them, and one of the parts that ties you to Cloudflare. See [Cloudflare services, one at a time](../docs/agent-factory-stack.md#cloudflare-services-one-at-a-time) in the stack guide.
+**In the Agent Factory Stack.** MCP Apps widgets are how a connector-native app shows screens without building a website. See [From a traditional app to a connector-native app](../docs/agent-factory-stack.md#from-a-traditional-app-to-a-connector-native-app) in the stack guide.
 
 ## What you will learn
 
-- Explain what a Durable Object is: one named instance per key, with its own storage and strongly consistent reads and writes
-- Define a Durable Object class and bind it to your MCP server's Worker
-- Route each signed-in user to their own object, and call it from tool handlers
-- Build a multi-call flow (a draft order) whose state lives in the object
-- Enforce a per-user rate limit for write tools, with a clear error the model can act on
-- Use an alarm to clean up stale state, and know when Durable Objects are the wrong choice
+- Explain the MCP Apps model: UI resources, linking a tool to its UI, and the sandboxed iframe
+- Build React widgets and bundle them as `ui://` resources
+- Pass tool results into a widget, and let the widget call tools back
+- Place this step among the three ways to make a screen in book lesson 20.10 (fixed, from approved parts, open): here the model picks one fixed screen per request and fills it with data; step 19 lets it compose from approved parts
+- Keep widgets portable across Claude and ChatGPT
+- Respect payload size, theming and accessibility inside the chat
 
 ## What you will build
 
-A `UserState` Durable Object, one per signed-in user, that holds a draft order and a rate-limit counter. New tools `add_to_draft`, `view_draft`, `clear_draft` and `submit_draft` build an order over several calls, and `submit_draft` writes it to Neon through `create_order`. Every write tool checks the user's rate limit first, and an alarm clears drafts left untouched for a day.
+Sales widgets for the step 8 server, each showing only the signed-in company's data: an orders table, a sales chart and an order-entry form. The model picks whichever fits the request.
 
 ## Key concepts
 
-- **Durable Object**: A class whose instances each have a unique name, private storage and a single place where they run.
-- **Strong consistency per key**: All requests for one name reach one object, so two calls can't both read a stale count.
-- **Routing by ID**: Turning the signed-in user's ID into the object's name, so users never share an object.
-- **Alarms**: A timer an object sets for itself, used here to expire stale drafts.
-- **Right tool for the job**: Durable Objects for small per-key state, Neon for business records, KV for data that can be a little stale.
+- **UI resources (`ui://`)**: HTML/JS bundles that the server registers and the host renders.
+- **Tool to UI linkage**: How a tool tells the host which UI to show with its result.
+- **Widget to host messaging**: Widgets can call tools and send messages back through the host.
+- **Fixed, approved-parts and open screens (book lesson 20.10)**: This step builds fixed screens that the model selects. Composing a screen from approved parts comes in step 19. Open screens, where the model writes its own HTML, are out of scope because they are hard to keep safe.
 
 ## Outline
 
-1. Where state is allowed in a stateless server
-2. Durable Objects in one picture
-3. Defining and binding the `UserState` object
-4. A draft order built over several tool calls
-5. Per-user rate limits
-6. Alarms for clean-up
-7. A stateless handler with stateful objects behind it
-8. Testing in Claude and ChatGPT
+1. How MCP Apps works
+2. Setting up React and a bundler for widgets
+3. Registering a UI resource
+4. Linking tools to widgets
+5. Two-way communication between widget and server
+6. Letting the model choose the widget
+7. Portability checklist for Claude and ChatGPT
+8. Testing in both clients
 
 ## Prerequisites
 
-- [Step 10](../step-10-skills-over-mcp/)
+- [Step 8](../step-08-semantic-search-pgvector/)
 - The tools and accounts listed in the [main README](../README.md#prerequisites)
 
 ## Build it with Claude Code
@@ -77,46 +79,46 @@ A `UserState` Durable Object, one per signed-in user, that holds a draft order a
 
 Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
-**1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 10 code into `step-11-durable-objects/`.**
+**1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 8 code into `step-09-generative-ui-mcp-apps/`.**
 
 ```text
-Copy my step-10 code into step-11-durable-objects/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-11 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
+Copy my step-08 code into step-09-generative-ui-mcp-apps/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-09 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
 ```
 
-**2. Switch to plan mode and plan the Durable Object.**
+**2. Switch to plan mode and plan the widgets.**
 
 ```text
-Read the Cloudflare Durable Objects docs (https://developers.cloudflare.com/durable-objects/) and explain Durable Objects in plain words: naming, storage, consistency and alarms. Then plan a UserState Durable Object for this MCP server, one per signed-in user, holding a draft order and a rate-limit counter. Confirm that the /mcp handler stays stateless (createMcpHandler) and explain how keeping state in a Durable Object differs from the old McpAgent pattern of one Durable Object per MCP session.
+Use the build-mcp-app skill. Plan how to add MCP Apps widgets to this server using React and the standard @modelcontextprotocol/ext-apps APIs only, with nothing Claude-specific or ChatGPT-specific, so it works in both. Propose the build setup for bundling widgets.
 ```
 
-**3. Create and bind the object.**
+**3. Set up the widget build.**
 
 ```text
-Create the UserState Durable Object class, add its binding and an exports entry (exports.durableObject with storage "sqlite") to cloudflare.config.ts, and add a helper that gets the signed-in user's object with the step 7 tenantObjectName helper (org:<orgId>:user:<userId>). Explain why the name must come from the verified company and user IDs and never from tool input, and add a test that two users with the same user ID in different companies never share an object.
+Set up a React widget build that outputs self-contained bundles the server can serve as ui:// resources. Add a script that builds the widgets before deploying.
 ```
 
-**4. Build the draft order tools.**
+**4. Build the first widget.**
 
 ```text
-Add add_to_draft, view_draft, clear_draft and submit_draft. Keep the draft in the user's UserState object. submit_draft should validate the draft, create the order in Neon with the existing create_order logic, and clear the draft only after the order is saved. Set the right tool annotations.
+Build an OrdersTable widget and link it to list_orders, so the table renders in the chat with the tool's result. Follow the skill's guidance on payload size and theming.
 ```
 
-**5. Add a per-user rate limit.**
+**5. Add more widgets.**
 
 ```text
-Add a rate limit in UserState: at most 20 write-tool calls per user per minute. Check it at the start of every write tool, and when it's exceeded return a clear, recoverable error that tells the model when to try again.
+Add a SalesChart widget for get_sales_summary and an OrderForm widget that calls create_order from inside the widget. Show how the widget calls the tool back through the host.
 ```
 
-**6. Clean up with an alarm.**
+**6. Let the model choose.**
 
 ```text
-Set an alarm in UserState that clears a draft left untouched for 24 hours. Explain what happens to the object when no requests arrive.
+Improve the tool and widget descriptions so the model picks the table, chart or form based on what the user asks. Give me prompts that should each produce a different widget.
 ```
 
-**7. Deploy and test.**
+**7. Test portability.**
 
 ```text
-Deploy, then give me prompts to try in Claude and ChatGPT that build a draft order over several messages, submit it, and trigger the rate limit. Some clients run "parallel" calls one after another while the limit refills, so ask for enough calls to pass it at that pace, and prove the limit in a unit test with truly simultaneous calls. Show me where to see the Durable Object in the Cloudflare dashboard.
+Deploy, then give me a test checklist for Claude (web and Desktop) and ChatGPT covering rendering, theming, tool callbacks and error states. Note anything that behaves differently between clients.
 ```
 
 ## Testing targets
@@ -128,145 +130,145 @@ Deploy, then give me prompts to try in Claude and ChatGPT that build a draft ord
 
 > 📝 **Practice in the CCDV-F 1.1 style.** Fifteen scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
 
-**1.** Two write calls from the same user arrive at the same moment, and a per-user rate limit stored in Workers KV lets both through when only one should pass. What change fixes it? *Choose one.*
+**1.** A `show_orders` tool is meant to display an orders table widget. In Claude, the tool returns data, but no widget appears. The `ui://orders-table` resource exists. What is the most likely missing piece? *Choose one.*
 
-- **A.** Keep the count in a Durable Object named for the user, which takes calls in turn
-- **B.** Lower the KV expiry for the count to one second, so the stored value is always fresh
-- **C.** Check the rate limit twice in a row before allowing the write, so stale reads are caught
-- **D.** Keep the count in a module-level variable, because each user always reaches the same Worker
+- **A.** The tool's metadata doesn't name the `ui://` resource, so the host has no screen to show
+- **B.** The host caches each connector's tool list, so the widget appears only after the connector is re-added
+- **C.** The tool returns no `structuredContent`, and hosts render a widget only when that field is present
+- **D.** The server didn't send a list-changed notification after the widget had first been rendered
 
-**2.** A developer names each user's Durable Object from a `userId` argument that the model passes to `add_to_draft`. What is the risk, and what is the fix? *Choose one.*
+**2.** A widget fetches `https://api.example.com/rates` directly from inside the chat, and the request is blocked. The developer asks why. What is the best explanation? *Choose one.*
 
-- **A.** None, as long as the tool's schema checks that `userId` is a valid user ID format
-- **B.** The object may not exist yet; create it first in a separate tool call made by the model
-- **C.** The names may clash; add a random suffix and store it, so two users never collide
-- **D.** The model could reach another user's draft; name it from the verified company and user
+- **A.** The widget must use the server's OAuth token to call outside APIs, and it doesn't have one yet
+- **B.** Widgets run in a sandboxed frame that may reach only the domains its resource declares
+- **C.** Widgets may make requests only while their tool call is running, and this one had ended
+- **D.** Widgets may call only the MCP server's own origin, so the server must proxy every outside API
 
-**3.** A user builds a draft order over several messages, then disappears. Drafts pile up for months. Which Durable Object feature handles this? *Choose one.*
+**3.** An orders widget works in Claude. In a client that doesn't render MCP Apps, users get an empty reply. What should the tool return so both clients work? *Choose one.*
 
-- **A.** A cron job in a separate Worker that lists every object in the namespace and deletes old ones
-- **B.** An alarm the object sets for itself, which clears the draft if it hasn't been touched for a day
-- **C.** A KV expiry on the draft's key, so storage forgets it automatically after twenty-four hours
-- **D.** A tool the model calls at the end of each conversation, telling the object to clear itself
+- **A.** A link to a separate web page that shows the same table, in place of any text content
+- **B.** A `ui://` link in the text content, which those clients show as a link to open the widget
+- **C.** A short text summary and structured data in the tool result, with the widget as an extra
+- **D.** Structured content only, which clients without widgets read and show as a formatted table
 
-**4.** A team proposes storing all orders in Durable Objects, one per user, instead of Neon. Why does the bootcamp keep orders in Neon? *Choose one.*
+**4.** A team wants a CI job where Claude Code fixes lint errors in the widgets and the pipeline reads what it changed. Nobody watches the job. How should they run Claude Code? *Choose one.*
 
-- **A.** Durable Object storage has no transactions, so an order and its lines could be half saved
-- **B.** Each Durable Object can hold only 10 GB, which a busy user's orders would fill
-- **C.** Orders are business records, queried across users under row-level security, in Neon
-- **D.** Durable Objects can't run SQL, so orders couldn't be filtered or sorted
+- **A.** Headless with `-p` and plain text output, which the pipeline searches with grep
+- **B.** Headless with all permission checks turned off, so the job never stops for a prompt
+- **C.** Headless with `-p` and JSON output, allowing the same tools a developer uses
+- **D.** Headless with `-p`, a JSON output format and only the tools the job needs allowed
 
-**5.** When a user hits the write limit, the tool returns `{"error":"429"}`. The model keeps retrying immediately. What should the tool say? *Choose one.*
+**5.** A sales chart widget receives 50,000 data points in its tool result, and the chat becomes slow. What is the best change? *Choose one.*
 
-- **A.** A named error code such as `RATE_LIMITED`, which the model already knows means it should wait
-- **B.** That the limit is reached, when the user can try again, and that retrying sooner won't work
-- **C.** An HTTP 429 status with a `Retry-After` header, so the client's own retry logic backs off first
-- **D.** The current usage count and the limit, so the model can work out for itself what to do
+- **A.** Return totals by week, and let the widget ask for the detail when it is needed
+- **B.** Compress the 50,000 points into a base64 string, so the result takes fewer characters
+- **C.** Send the points in pages of 5,000 across several tool calls, so each result stays smaller
+- **D.** Keep all points, but drop every field except each point's date and amount
 
-**6.** `submit_draft` writes the draft to Neon through `create_order` and then clears the draft. A network error happens after the order is saved but before the draft is cleared. The user retries. What should the design guarantee? *Choose one.*
+**6.** A team builds three fixed widgets and lets the model pick one per request. A designer wants the model to write fresh HTML for every answer instead. Why does the bootcamp keep fixed screens here? *Choose one.*
 
-- **A.** That the retry creates a second order, because the user asked to submit the draft again
-- **B.** That the retry fails until an admin clears the draft by hand, to avoid double orders
-- **C.** That the draft is cleared before the order is written, so a failure never leaves a draft behind
-- **D.** That the retry sees the order already exists for that draft, so it doesn't create it twice
+- **A.** Model-written HTML can't be bundled with React, and the bootcamp's widgets share one React bundle
+- **B.** Screens the model writes freely are hard to keep safe, so it picks from fixed ones
+- **C.** Fresh HTML costs many output tokens per answer, so fixed screens are mainly a cost choice
+- **D.** Fixed widgets render faster, and the bootcamp chose them mainly for speed
 
-**7.** A learner wants Claude to try two designs for the draft-order Durable Object at once, in two Code tab sessions on the same repository, without one session's edits touching the other's files. What should they turn on? *Choose one.*
+**7.** A customer's name contains `<img src=x onerror=alert(1)>`. The orders widget shows it with `innerHTML`, and the script runs. What should the widget do? *Choose one.*
 
-- **A.** Worktree for each session, so each one works on its own branch in its own folder
-- **B.** Plan mode in both sessions, so neither one writes until the learner has approved it
-- **C.** Split view, so the learner can watch both sessions edit the same folder side by side
-- **D.** Accept edits in only one session, so the other one asks before it changes any file
+- **A.** Strip the word `onerror` from names on the server, and keep using `innerHTML` in the widget
+- **B.** Show only names that pass a list of allowed characters, and hide customers whose names fail it
+- **C.** Ask the model to clean each name before the widget receives the result of the tool call
+- **D.** Render untrusted text as text, for example with React's normal rendering, never as HTML
 
-**8.** A Durable Object wraps a slow call to an external API in `blockConcurrencyWhile` before updating the draft. Other calls for the same user now wait. Why? *Choose one.*
+**8.** A learner starts a thread for step 9 in a folder on their laptop, then closes the lid and goes to class. What happens to that thread? *Choose one.*
 
-- **A.** The awaited call holds the object's storage lock, which also blocks other users' objects
-- **B.** One object serves all of a user's requests, and this code holds the rest until the slow work ends
-- **C.** The external API rate-limits by object name, so the other calls are rejected
-- **D.** The object restarts after each awaited call, so later requests wait for it to warm up
+- **A.** It moves itself to the cloud and finishes the widget work there in the meantime
+- **B.** It keeps running, because a project runs all its threads on Anthropic's servers
+- **C.** It pauses while the computer sleeps, and carries on once the laptop is awake
+- **D.** It ends with an error, and the unsaved work in the folder is lost
 
-**9.** A repository has two similar files, `draft-order.ts` and `draft-orders.ts`. Asked to fix the draft limit, Claude Code edits the wrong one. How should the developer prompt to avoid this? *Choose one.*
+**9.** A user asks "show me last month's orders", and the model calls the sales chart tool instead of the orders table tool. Both widgets render correctly when called directly. Which fix is most direct? *Choose one.*
 
-- **A.** Describe the draft limit in more detail, so the agent can find the right code
-- **B.** Raise the effort level, so the agent spends longer searching for the right file to edit
-- **C.** Name the exact file with an @ reference, and ask for a plan before any change is made
-- **D.** Ask Claude to search the repo for every file mentioning the draft limit and update them all
+- **A.** Merge the two tools into one that returns both widgets, so the right one is always on screen
+- **B.** Rewrite each tool's description to say which question it answers and which screen it shows
+- **C.** Add a server instruction that sends order questions to the table tool and sales questions to the chart
+- **D.** Set `tool_choice` so that the table tool is preferred when a question mentions orders
 
-**10.** A test of the draft tools passes alone but fails when run with the rate-limit tests. Both use the same test user. What is the most likely cause? *Choose one.*
+**10.** A team asks how to test a widget before trying it in Claude and ChatGPT. Which approach fits the book's advice? *Choose one.*
 
-- **A.** The tests run in parallel, and one Durable Object can't serve two test files at once
-- **B.** The test environment resets object storage between files, so the draft tests lose their setup
-- **C.** The tests share one object, so the rate-limit tests use up the draft tests' calls
-- **D.** Durable Objects keep state in memory only, so the draft tests read stale values
+- **A.** Type-check the widget bundle and run its linter, then try it once in Claude
+- **B.** Deploy to a preview Worker and click through it in Claude with a colleague
+- **C.** Test the page in a test host with sample results, and check each of its states
+- **D.** Take a screenshot of the widget in one client and compare it with the designer's mock-up
 
-**11.** A learner adds a `DraftOrder` Durable Object class and its binding, but the deploy fails, saying the new class needs a migration. What should they add? *Choose one.*
+**11.** A "Next page" button in the orders widget must load more orders. How should the widget get them? *Choose one.*
 
-- **A.** A SQL migration in the Neon migrations folder that creates a `draft_orders` table for the object
-- **B.** A new name for the class, as Durable Object classes can't share a Worker with the `/mcp` handler
-- **C.** A `nodejs_compat` flag in `cloudflare.config.ts`, as Durable Objects need Node.js APIs to start
-- **D.** An `exports` entry in `cloudflare.config.ts`: `DraftOrder: exports.durableObject({ storage: "sqlite" })`
+- **A.** Call `/mcp` itself with a copy of the user's token that the tool result put into the widget
+- **B.** Include every page in the first tool result, so the button only shows rows the widget already has
+- **C.** Send the model a chat message asking it to call the tool for the next page on the user's behalf
+- **D.** Ask the host to call the server's tool, so the call runs as the signed-in user, with its checks
 
-**12.** How should `add_to_draft` reach the same user's draft object on every call, whichever copy of the Worker answers? *Choose one.*
+**12.** The orders widget has a hard-coded white background. In a host's dark mode, it shows as a glaring white box. What should it do? *Choose one.*
 
-- **A.** Create the object with `newUniqueId()` on each call, so each call gets a fresh object with no old state
-- **B.** Build the name with the tenant helper from the verified IDs, then get the object with `idFromName`
-- **C.** Keep the object's stub in a module variable after the first call, so later calls reuse the same object
-- **D.** Pick one of ten objects at random for each call, so the load is spread across several objects
+- **A.** Use the theme and style variables the host passes in, with fallbacks for any that are missing
+- **B.** Ship two separate widgets, one for light and one for dark, and let the model choose between them per answer
+- **C.** Force a light theme everywhere, so the widget looks the same in every client and every mode
+- **D.** Detect the operating system's colour scheme only, and ignore the host's own theme setting
 
-**13.** Where does a draft order kept by a Durable Object survive the object being restarted or moved? *Choose one.*
+**13.** A status widget shows each order's state only as a green or red dot. Some users can't tell the colours apart. What should change? *Choose one.*
 
-- **A.** In the object's own storage, written before it replies, since class fields are lost when it restarts
-- **B.** In the object's class fields, as a Durable Object keeps its memory for as long as its name exists
-- **C.** In Workers KV, written by the object after each change, so that any Worker can read the draft faster
-- **D.** In a global variable in the Worker, so the draft is available to every object that needs it
+- **A.** Use brighter shades of green and red, so the difference between the two colours stands out more
+- **B.** Show the state's name in a tooltip that appears when the user hovers over the dot
+- **C.** Leave the widget as it is, as the model's text reply beside it already describes each state
+- **D.** Add a text label for each state, use proper HTML elements and make the widget work from the keyboard
 
-**14.** A company's daily import quota must be shared by all of its users. How should the Durable Object for it be named? *Choose one.*
+**14.** A widget loads React from a CDN with a `<script>` tag. In the chat, it renders blank. What does this bootcamp do? *Choose one.*
 
-- **A.** One object per user, named `org:<orgId>:user:<userId>`, so each user's imports are counted where they work
-- **B.** A counter in Workers KV per company, updated by each import before the import begins
-- **C.** One object per company, named from the company ID alone, such as `org:<orgId>:quota`
-- **D.** A counter in each copy of the Worker's memory, added up from all copies once a day
+- **A.** Switch to a better-known CDN, as hosts allow scripts from the largest public CDNs by default
+- **B.** Inline only the CSS in the HTML file, and keep loading React from the CDN as it is large
+- **C.** Bundle React and the widget's code into one self-contained HTML file as the `ui://` resource
+- **D.** Ask each user to allow the CDN in their client's settings once, before they first open the widget
 
-**15.** To keep it simple, a developer puts every company's rate limits in one Durable Object named `limits`. Under load, every write slows down. Why? *Choose one.*
+**15.** A delete button in the orders widget calls `delete_order`. The tool is marked as app-only, so the model never sees it. Is that enough protection? *Choose one.*
 
-- **A.** Durable Objects have a small fixed storage limit, so one object can't hold every company's rate limits
-- **B.** The object is in one region, and every request is slow because Workers can't reach other regions
-- **C.** Durable Objects charge for each key they store, so the object slows down once the bill rises
-- **D.** One object runs its requests one at a time, so a single object for everyone becomes a bottleneck
+- **A.** No: the server must still check the role, then confirm the delete, as anyone can call the tool
+- **B.** Yes: a tool the model can't see can only be called from the widget, which shows the button to admins only
+- **C.** Yes, as long as the widget itself checks the user's role before it shows the delete button to them
+- **D.** No: app-only tools are refused by ChatGPT, so the delete button must be removed from the widget
 
 ### Answers
 
 <details>
 <summary>Open the answers only after you have answered all fifteen</summary>
 
-**1. A.** A Durable Object gives strongly consistent per-key state, so two calls can't both read a stale count. (B) and (C) keep an eventually consistent read, and (D) is wrong, because users reach many copies. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**1. A.** A tool links to its screen through its metadata, which names the `ui://` resource. (B) blames a cache, but reconnecting doesn't add a link the tool never declared, (C) invents a rule, since the widget comes from the tool's metadata whatever the result holds, and (D) is about list changes, not rendering. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**2. D.** Object names come from the tenant helper and the token, such as `org:<orgId>:user:<userId>`. (A) checks the format, not whose ID it is, (B) misses the risk, and (C) breaks routing to the same object. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/)
+**2. B.** The page runs in a sandbox that allows only what it declares; live data usually comes through a tool call via the host. (A) misplaces the token, (C) invents a timing rule, since a widget can make requests while it is shown, and (D) is too strong, because declared domains are allowed. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/)
 
-**3. B.** An object can set an alarm for itself and clean up its own state. (A) needs a list of objects you don't keep, (C) uses the wrong store, and (D) depends on the model remembering. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**3. C.** Every screen needs a text answer behind it, so the tool is useful without the widget. (A) sends users away, (B) gives those clients a link they can't open, and (D) assumes clients format structured content for people, which they don't. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.9 What if the AI app shows no screens?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/a-text-answer-behind-every-screen/)
 
-**4. C.** Durable Objects hold small per-key state, while business records, reports across users and row-level security belong in Neon. (A) is false because Durable Object storage supports transactions, (B) misjudges the limit, which one user's orders would not reach, and (D) is false because SQLite-backed Durable Objects run SQL. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [19.1 Why move the data out of the code?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/why-a-database-now/)
+**4. D.** Non-interactive runs use print mode with machine-readable output and a narrow set of allowed tools. (A) gives the pipeline free text to scrape and sets no tool limit, (B) removes every guard on an unwatched job, and (C) gives an unwatched job far more tools than fixing lint needs. *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.7 The same agent outside the app](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/outside-the-app/)
 
-**5. B.** A clear error says what happened and what to do next. (A) names the problem but not when to try again, (C) speaks to the HTTP client, which doesn't retry the model's tool calls, and (D) gives numbers without the reset time or the advice to stop retrying. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/)
+**5. A.** Shape the payload to what the screen needs, and fetch detail on demand. (B) keeps the volume in another form, (C) multiplies calls for the same volume, and (D) trims fields but still sends 50,000 points. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**6. D.** Make the submit idempotent, for example with a draft or request ID stored with the order. (A) duplicates, (B) blocks the user, and (C) can lose the order. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [19.6 How do you change tables that are in use?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/changing-the-tables-safely/)
+**6. B.** Open screens are hard to keep safe; fixed or approved-part screens keep control with the developer. (A), (C) and (D) name side effects, not the reason: build, cost and speed matter less than keeping the screens safe. *Domain 8, Tools and MCP (8.3 Capability Mechanism Selection). Read:* [20.10 Should the AI design the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/)
 
-**7. A.** With Worktree on, each session gets its own Git worktree and branch, so their edits stay apart. (B) stops both from building, (C) only changes how the sessions are shown, and (D) still lets both edit the same files. *These app details were checked against Anthropic's docs in December 2026, and the app's names may change.* *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.6 Many sessions at once: a coordinator, threads and side chats](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/many-sessions/)
+**7. D.** Text you didn't write is shown as text. (A) is a fragile blocklist, (B) hides real customers, and (C) asks the model to do a security job. *Domain 7, Security and Safety (7.1 Prompt Injection and Jailbreak Defense). Read:* [20.7 What if the data holds page code?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/untrusted-text-on-the-screen/)
 
-**8. B.** Each object is one place where a key's requests are handled, and `blockConcurrencyWhile` holds the others until it finishes, so slow work inside it delays them all. (A), (C) and (D) are false. *Domain 4, Eval, Testing, and Debugging (4.2 Failure-Mode Diagnosis). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**8. C.** A thread on your own computer runs only while that computer is awake with Remote Control on. (A) doesn't happen on its own, (B) is true only of cloud threads, and (D) is false: the thread pauses and nothing is lost. *These app details were checked against Anthropic's docs in December 2026, and the app's names may change.* *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.6 Many sessions at once: a coordinator, threads and side chats](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/many-sessions/)
 
-**9. C.** Give precise context and check the plan before edits. (A) adds detail but still leaves the agent to choose between two similar files, (B) costs more without removing the ambiguity, and (D) finds both files again and still leaves the agent to choose. *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.3 Permissions, and plan before you act](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/permissions-and-plan/)
+**9. B.** The model chooses screens through the tools' names and descriptions. (A) doubles the payload, (C) adds guidance far from the tools while their descriptions still mislead, and (D) is a Messages API setting, not something a server can set for Claude or ChatGPT. *Domain 6, Prompt and Context Engineering (6.2 Prompt Revision). Read:* [17.2 How does the model pick the right tool?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/a-tool-is-its-description/)
 
-**10. C.** Tests that share a user share one object, so state leaks between them; give each test its own user or reset the state. (A), (B) and (D) are false. *Domain 4, Eval, Testing, and Debugging (4.2 Failure-Mode Diagnosis). Read:* [13.11 Tests first: the TDG loop](https://agentfactory.panaversity.org/building-ai-workers/programming-fundamentals/tests-first/)
+**10. C.** Test the page on its own with sample data first, then in each client. (A) checks the code, not how the page behaves with real results, (B) tests by hand in one client with no fixed sample data, and (D) is one manual look. *Domain 4, Eval, Testing, and Debugging (4.1 Evaluation Design). Read:* [MCP Apps field guide F1, Testing a page](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/field-guide-mcp-apps/#f1-testing-a-page)
 
-**11. D.** Durable Object classes are created, renamed and deleted through `worker.exports` in `cloudflare.config.ts` (it replaced Wrangler's `migrations` list), which tells Cloudflare about the class and its storage. (A) confuses the object's own storage with the business database; (B) is false; this bootcamp binds them in the same Worker; and (C) is not needed; Node.js compatibility is on by default from 2026-08-04, and it's unrelated. *Domain 2, Applications and Integration (2.3 Configuration and SDLC Integration). Read:* [Field guide F6, Deploying to Cloudflare Workers](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/field-guide-connectors/#f6-deploying-to-cloudflare-workers)
+**11. D.** A widget's tool calls go through the host, acting as the signed-in user, so the server checks them like any other call. (A) puts a token in the page, where any script in it could take it, (B) sends far too much data up front, and (C) works, but slowly and indirectly, and spends model turns on a button click. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [20.4 Who does a click act as?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/who-a-click-acts-as/)
 
-**12. B.** The same name always leads to the same object, so `org:<orgId>:user:<userId>` from the token finds that user's draft. (A) loses the draft on every call, (C) keeps state in one copy's memory, which other copies don't have, and (D) scatters one user's draft across objects. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**12. A.** MCP Apps pass the host's theme into the widget, so it can match the chat around it. (B) doubles the widgets and gives the model a styling job, (C) keeps the glare the user complained about, and (D) can disagree with the host, which may differ from the operating system. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**13. A.** A Durable Object can be evicted when idle; its storage persists, its in-memory fields don't. (B) assumes memory lives forever, which it doesn't, (C) adds a slower, eventually consistent copy and gives up the strong consistency, and (D) keeps state in memory the bootcamp forbids. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**13. D.** Widgets are part of the product, so accessibility rules apply: never colour alone, and work with keyboards and screen readers. (A) still depends on telling two colours apart, (B) hides the label from keyboard and touch users, and (C) makes the screen unusable for some people. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [MCP Apps field guide F2, The interactive-connector checklist](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/field-guide-mcp-apps/#f2-the-interactive-connector-checklist)
 
-**14. C.** Company-wide state gets one object per company, so every user's request goes through the same counter. (A) gives each user their own quota, so the company limit is never enforced, (B) can let two imports through at once, since KV is eventually consistent, and (D) loses counts and can't enforce a limit in time. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/)
+**14. C.** The widget runs in a sandbox that blocks outside origins unless declared; a self-contained bundle needs nothing from outside. (A) invents a default allow-list, (B) still loads the script the sandbox blocks, and (D) puts a setup step on every user. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/)
 
-**15. D.** Durable Objects scale by having many objects, one per key; a single object for everything becomes the bottleneck. (A) blames storage, but the slowdown comes from every request queuing for one object; (B) misreads it; the issue is one object serving everyone, not where it is; and (C) invents a pricing rule that slows objects down. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**15. A.** Hiding a tool from the model is not access control; the server checks every call, whoever sends it. (B) trusts the screen to protect a tool anyone with a token can call, (C) puts the check in code the user's browser runs, and (D) invents a ChatGPT rule and misses the real problem. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [20.5 Does hiding a tool protect it?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/hidden-is-not-protected/)
 
 </details>
 
@@ -275,23 +277,25 @@ Deploy, then give me prompts to try in Claude and ChatGPT that build a draft ord
 Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ Do not open a pull request to the bootcamp repo.
 
 - [ ] Your fork is synced with the bootcamp repo
-- [ ] All code for this step is in `step-11-durable-objects/` and pushed to your fork
+- [ ] All code for this step is in `step-09-generative-ui-mcp-apps/` and pushed to your fork
 - [ ] No secrets are committed (`.dev.vars.example` only)
 - [ ] The server is deployed to your own Cloudflare account and the `/mcp` URL works
-- [ ] Tenant isolation: every Durable Object is named from the company and user (`org:<orgId>:user:<userId>`), never from tool input, and the cross-tenant suite still passes
+- [ ] Tenant isolation: widgets show only the signed-in company's data, and every tool a widget calls re-checks the caller's company
 - [ ] It works in claude.ai or Claude Desktop
 - [ ] It works in ChatGPT (custom MCP server)
-- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a draft order built over several messages and submitted, plus the rate-limit error, in **Claude** and **ChatGPT**
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a React widget (table, chart or form) rendering in the chat in **Claude** and **ChatGPT**
 - [ ] NOTES.md starts with this step's live `/mcp` URL
 - [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
-- [ ] Tagged `step-11-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
+- [ ] Tagged `step-09-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
 - [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 
-- [Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/)
-- [Cloudflare: Model Context Protocol](https://developers.cloudflare.com/agents/model-context-protocol/)
+- [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview)
+- [SEP-1865: MCP Apps](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp)
+- [`ext-apps` SDK](https://github.com/modelcontextprotocol/ext-apps)
+- [Built-in skill: `build-mcp-app` (see `.claude/skills/`)](../.claude/skills/build-mcp-app/SKILL.md)
 
 ---
 
-← [Step 10: Skills over MCP](../step-10-skills-over-mcp/) · [Roadmap](../README.md#roadmap) · [Step 12: Background Work with Queues](../step-12-queues/) →
+← [Step 08: Search by Meaning with pgvector: Answers That Cite or Abstain](../step-08-semantic-search-pgvector/) · [Roadmap](../README.md#roadmap) · [Step 10: Skills over MCP](../step-10-skills-over-mcp/) →

@@ -1,0 +1,4 @@
+BETTER_AUTH_URL=http://localhost:8787
+BETTER_AUTH_SECRET=replace-with-32-byte-random-secret
+NEON_SHARED_OWNER_URL=postgresql://neondb_owner:password@ep-shared.neon.tech/neondb?sslmode=require
+NEON_ENTERPRISE_OWNER_URL=postgresql://neondb_owner:password@ep-enterprise.neon.tech/neondb?sslmode=require
