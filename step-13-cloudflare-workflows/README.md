@@ -1,76 +1,76 @@
-# Step 13: Durable Jobs with Cloudflare Workflows
+# Step 09: Generative UI with MCP Apps
 
-Some jobs take minutes, run in several stages, wait for a person, or must survive a crash. Your MCP server handles them with Cloudflare Workflows: the Workflow is defined and bound inside the same Worker that serves `/mcp`, and runs each job as a series of durable steps: each finished step is saved, a failed step is retried, and the job picks up where it left off. An MCP tool starts the job and returns a run ID straight away, and a second tool lets the model check on it. This uses plain tools, so it works in Claude and ChatGPT today, and step 14 puts the standard MCP Tasks extension on top of it.
+Give the server a face. Tools return interactive React widgets (tables, charts, forms) that render inside the chat in Claude and ChatGPT, and the model picks which widget to show based on what the user asked.
 
-> 🏬 **Stockroom's ask:** Year-end sales reports take minutes to build and wait for a manager's approval before they are published. Stockroom wants these jobs to survive crashes and let the model check on them.
+> 🏬 **Stockroom's ask:** Customers' staff find long text tables hard to read in a chat. Stockroom wants real screens (an orders table, a sales chart, an order form) that appear in Claude and ChatGPT when someone asks.
 
 ## Learn first
 
 This bootcamp is the hands-on companion to [The AI Agent Factory](https://agentfactory.panaversity.org/). Study these lessons from the book **before** you start building this step:
 
-> **Note:** Chapters 12 to 20 of the book, which this bootcamp follows, don't cover durable execution or Cloudflare Workflows. The lessons below give the ideas this step relies on, and the [Cloudflare Workflows docs](https://developers.cloudflare.com/workflows/) teach the feature itself.
-
-- [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/). Why a job's progress can't live in the Worker's memory.
-- [14.8 Async and await](https://agentfactory.panaversity.org/building-ai-workers/structuring-programs/async-and-await/). Waiting on long work in TypeScript.
-- [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/). Long work that a client checks on later, which this step builds by hand and step 14 makes standard.
-- *Optional:* [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/). Reporting a failed run so the model knows what to do.
+- [20.1 What is an MCP extension?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/what-an-mcp-extension-is/). Extensions, their stages and fallbacks.
+- [20.2 When does a screen beat text?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/when-a-screen-beats-text/). When a widget is worth it.
+- [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/). The `ui://` resource, the tool pointer, the sandbox and messaging.
+- [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/). What the iframe can and cannot do.
+- [20.9 What if the AI app shows no screens?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/a-text-answer-behind-every-screen/). Making the same widget work in Claude and ChatGPT.
 
 **Official docs.** Keep these open while you build:
 
-- [Cloudflare Workflows](https://developers.cloudflare.com/workflows/). Steps, retries, sleeping and waiting for events.
-- [Workflows limits](https://developers.cloudflare.com/workflows/reference/limits/). Step counts, durations and running instances.
-- [Workflows pricing](https://developers.cloudflare.com/workflows/reference/pricing/). What durable jobs cost, including the free plan.
+- [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview). The standard for interactive UI in MCP.
+- [MCP Apps: build an app](https://modelcontextprotocol.io/extensions/apps/build). Registering `ui://` resources and linking them to tools.
+- [Extensions client support matrix](https://modelcontextprotocol.io/extensions/client-matrix). Which clients render MCP Apps today.
+
+**Optional viewing.** Not required, and it adds nothing to the submission checklist:
+
+- [Generative UI for any agent, anywhere: A2UI, AG-UI, MCP Apps, and more](https://www.youtube.com/watch?v=UsMDkEsR-ok) (Google Cloud Tech, a Google Cloud Next 2026 session; the speakers include Ido Salomon, a co-creator of MCP Apps). A survey of the ways an agent can show an interface, MCP Apps among them, with a comparison of when to use which. Watch it for the MCP Apps part and the comparison. The talk also covers A2UI and AG-UI, which need a chat front end you host yourself. This bootcamp teaches MCP Apps only, on purpose: they render inside the AI apps your clients already use, Claude and ChatGPT, through one open standard, so you build no front end of your own. The other approaches are worth knowing about, but they don't change what you build in this step.
 
 ## Why this step matters
 
-Real client work includes jobs that don't fit in one request: a year-end report, a month-end close, an approval that waits for a manager. A Worker request that runs too long gets cut off, and anything kept in memory is lost. Workflows gives these jobs a durable home inside the MCP server's own Worker, with retries and waiting built in and nothing extra to host. From this step on, every long or multi-stage job the server runs is a Workflow. This bootcamp standardizes on Workflows for durable execution, and step 14 builds on it.
+Text is a poor interface for data. MCP Apps is the open standard for interactive UI in MCP: the server ships an HTML/JS app as a `ui://` resource, and the host renders it in a sandboxed frame. Building with the standard `@modelcontextprotocol/ext-apps` APIs, and nothing client-specific, lets one server work in both Claude and ChatGPT.
 
-## Why this technology in an MCP server: Cloudflare Workflows
+## Why this technology in an MCP server: MCP Apps (interactive UI in the chat)
 
-- **What it is.** Workflows is Cloudflare's durable execution engine. A job is written as named steps whose results are saved, so it survives crashes and redeploys, retries failed steps, and can sleep or wait for an outside event.
-- **Why an MCP server uses it.** Some client jobs are multi-stage and slow, or wait for a person: a year-end report, an approval. A tool starts a Workflow and returns a run ID, and the model checks its status with another tool, so long jobs fit the request-and-reply shape of MCP.
-- **What it solves.** Jobs that restart from scratch after a failure, approvals with nowhere to wait, and progress nobody can see.
-- **Alternatives.** Chaining queue messages or building a state machine on Durable Object alarms by hand, or other engines such as Temporal and Inngest. This bootcamp standardizes on Workflows because they run inside the same Worker.
+- **What it is.** MCP Apps is the MCP extension for interactive UI. The server registers an HTML/JS app as a `ui://` resource, a tool points to it, and the host renders it in a sandboxed frame inside the chat. It grew out of the community's MCP-UI project and OpenAI's Apps SDK, and it was MCP's first official extension, so the same app works in ChatGPT, Claude, Goose and Visual Studio Code. Real products already ship this way: AllTrails, for example, shows hikes on a map right in the chat ([MCP blog](https://blog.modelcontextprotocol.io/posts/mcp-turns-two/)). We build the apps with React.
+- **Why an MCP server uses it.** Text is a poor way to show a table of orders, a chart or a form. MCP Apps lets a tool return a real interface in Claude and ChatGPT, built once with the standard APIs, and lets the widget call tools back through the host.
+- **What it solves.** Users get screens they can read and act on without leaving the chat, and you ship one UI that works in both major clients instead of building a separate web app.
+- **Alternatives.** Client-specific APIs such as ChatGPT-only `window.openai` calls (we avoid them to stay portable), markdown tables or images in text replies, or a separate web app that users have to switch to.
 
-**In the Agent Factory Stack.** Workflows are one of the Cloudflare services the stack adds only when a step needs them, and the guide is honest about the lock-in they bring. See [The honest trade-off: lock-in](../docs/agent-factory-stack.md#the-honest-trade-off-lock-in) in the stack guide.
+**In the Agent Factory Stack.** MCP Apps widgets are how a connector-native app shows screens without building a website. See [From a traditional app to a connector-native app](../docs/agent-factory-stack.md#from-a-traditional-app-to-a-connector-native-app) in the stack guide.
 
 ## What you will learn
 
-- Explain durable execution: named steps whose results are saved, so a job survives crashes, retries and redeploys
-- Write a Workflow class with `step.do` and bind it to your MCP server's Worker, so the server's tools can start and track it
-- Start a Workflow instance from an MCP tool and return its run ID right away
-- Let the model check progress and fetch the result with a status tool
-- Pause a job with `step.sleep`, and wait for a person's approval with `step.waitForEvent`
-- Make each step safe to retry (idempotent), and scope every run to the signed-in user
-- Know the limits and pricing that matter (Workflows is included in the Workers free plan)
+- Explain the MCP Apps model: UI resources, linking a tool to its UI, and the sandboxed iframe
+- Build React widgets and bundle them as `ui://` resources
+- Pass tool results into a widget, and let the widget call tools back
+- Place this step among the three ways to make a screen in book lesson 20.10 (fixed, from approved parts, open): here the model picks one fixed screen per request and fills it with data; step 19 lets it compose from approved parts
+- Keep widgets portable across Claude and ChatGPT
+- Respect payload size, theming and accessibility inside the chat
 
 ## What you will build
 
-A `generate_sales_report` Workflow that reads a year of Neon sales data in pages, computes the summaries and saves the finished report to Neon. Three tools drive it: `start_sales_report` (returns a run ID), `get_report_status` (shows the current step and, when done, the report) and `approve_report` (sends the approval event that a final "publish" step waits for).
+Sales widgets for the step 8 server, each showing only the signed-in company's data: an orders table, a sales chart and an order-entry form. The model picks whichever fits the request.
 
 ## Key concepts
 
-- **Durable execution**: Running a job as saved steps, so a crash or redeploy resumes the job instead of restarting it.
-- **Workflow instance**: One run of a Workflow, with its own ID and status that any copy of your Worker can look up.
-- **Steps (`step.do`)**: A named unit of work whose result is saved. A step that already finished is not run again.
-- **Retries and idempotency**: Failed steps are retried, so each step must give the same result if it runs twice.
-- **Sleeping and waiting (`step.sleep`, `step.waitForEvent`)**: A paused instance uses no CPU while it waits for a time or an outside event.
-- **Workflow, Queue or Durable Object**: A Workflow is one job with ordered steps, waits and a status to check. A Queue (step 12) is many independent pieces of work. A Durable Object (step 11) is small per-user state that must always be consistent.
+- **UI resources (`ui://`)**: HTML/JS bundles that the server registers and the host renders.
+- **Tool to UI linkage**: How a tool tells the host which UI to show with its result.
+- **Widget to host messaging**: Widgets can call tools and send messages back through the host.
+- **Fixed, approved-parts and open screens (book lesson 20.10)**: This step builds fixed screens that the model selects. Composing a screen from approved parts comes in step 19. Open screens, where the model writes its own HTML, are out of scope because they are hard to keep safe.
 
 ## Outline
 
-1. Why long jobs don't fit in a tool call
-2. Durable execution and the Workflows model
-3. Writing the report Workflow
-4. Starting it from a tool and checking its status
-5. Waiting for approval with `step.waitForEvent`
-6. Retries, idempotency and per-user scoping
-7. Limits, pricing and watching runs in the Cloudflare dashboard
-8. Testing in Claude and ChatGPT
+1. How MCP Apps works
+2. Setting up React and a bundler for widgets
+3. Registering a UI resource
+4. Linking tools to widgets
+5. Two-way communication between widget and server
+6. Letting the model choose the widget
+7. Portability checklist for Claude and ChatGPT
+8. Testing in both clients
 
 ## Prerequisites
 
-- [Step 12](../step-12-queues/)
+- [Step 8](../step-08-semantic-search-pgvector/)
 - The tools and accounts listed in the [main README](../README.md#prerequisites)
 
 ## Build it with Claude Code
@@ -79,40 +79,46 @@ A `generate_sales_report` Workflow that reads a year of Neon sales data in pages
 
 Every step is built with **Claude in a thread of your bootcamp's Claude project**, working on your local clone (see [How we work](../README.md#how-we-work-local-first-human-in-the-loop)). Follow the instructions in order and paste each prompt into the thread. Read what Claude proposes before you approve it, because understanding the code is the point. Claude never commits or pushes: you review the changes, then commit and push them in GitHub Desktop. The prompts use Anthropic's `build-mcp-server` and `build-mcp-app` skills (see [Built-in skills](../README.md#built-in-skills)).
 
-**1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 12 code into `step-13-cloudflare-workflows/`.**
+**1. Start a new thread for this step in your bootcamp's Claude project, then copy your step 8 code into `step-09-generative-ui-mcp-apps/`.**
 
 ```text
-Copy my step-12 code into step-13-cloudflare-workflows/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-13 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
+Copy my step-08 code into step-09-generative-ui-mcp-apps/ and set it up as a new step by following "Copying a step" in AGENTS.md, so it deploys as learn-mcp-step-09 with its own resources and my earlier steps keep working while they are graded. Before you create anything, list what you will copy, rename and create, and tell me anything I have to do by hand.
 ```
 
-**2. Switch to plan mode and plan the Workflow.**
+**2. Switch to plan mode and plan the widgets.**
 
 ```text
-Read the Cloudflare Workflows docs (https://developers.cloudflare.com/workflows/) and explain durable execution, steps, retries, step.sleep and step.waitForEvent in plain words. Then plan a generate_sales_report Workflow for this server: its steps, what each step saves, and the tools that start it and check on it. Show me the plan before writing code.
+Use the build-mcp-app skill. Plan how to add MCP Apps widgets to this server using React and the standard @modelcontextprotocol/ext-apps APIs only, with nothing Claude-specific or ChatGPT-specific, so it works in both. Propose the build setup for bundling widgets.
 ```
 
-**3. Write the Workflow.**
+**3. Set up the widget build.**
 
 ```text
-Create the generate_sales_report Workflow class, declare it with exports.workflow and bind it with bindings.workflow in cloudflare.config.ts. Split the work into named steps: read a year of orders from Neon in pages, compute totals by month, product and customer, and save the report to a reports table in Neon owned by the user. Make each step safe to retry, and explain why each one is idempotent.
+Set up a React widget build that outputs self-contained bundles the server can serve as ui:// resources. Add a script that builds the widgets before deploying.
 ```
 
-**4. Drive it from tools.**
+**4. Build the first widget.**
 
 ```text
-Add start_sales_report, which creates a Workflow instance for the signed-in user and returns its run ID right away, and get_report_status, which returns the current step, any error and, when finished, a short summary of the report. Pass the step 7 tenant envelope as the Workflow's params, run every step's queries through the tenant router, and make sure a user can only see their own company's runs. Set the right tool annotations.
+Build an OrdersTable widget and link it to list_orders, so the table renders in the chat with the tool's result. Follow the skill's guidance on payload size and theming.
 ```
 
-**5. Wait for approval.**
+**5. Add more widgets.**
 
 ```text
-Add a final publish step that waits for an approval event with step.waitForEvent and a sensible timeout. Add an approve_report tool that sends that event to the user's run, and only for an admin of the company (the role from step 4). Right before publishing, re-check in the database that the approver is still an admin of that company and the run's starter is still a member; if either has lost the right, end the run as refused with a clear reason. Explain what happens to the instance while it waits.
+Add a SalesChart widget for get_sales_summary and an OrderForm widget that calls create_order from inside the widget. Show how the widget calls the tool back through the host.
 ```
 
-**6. Deploy and test.**
+**6. Let the model choose.**
 
 ```text
-Deploy, then give me prompts to try in Claude and ChatGPT that start a report, check on it until it finishes, and approve it. Show me where to watch the runs in the Cloudflare dashboard, and how to test that a failed step is retried.
+Improve the tool and widget descriptions so the model picks the table, chart or form based on what the user asks. Give me prompts that should each produce a different widget.
+```
+
+**7. Test portability.**
+
+```text
+Deploy, then give me a test checklist for Claude (web and Desktop) and ChatGPT covering rendering, theming, tool callbacks and error states. Note anything that behaves differently between clients.
 ```
 
 ## Testing targets
@@ -124,145 +130,145 @@ Deploy, then give me prompts to try in Claude and ChatGPT that start a report, c
 
 > 📝 **Practice in the CCDV-F 1.1 style.** Fifteen scenario questions, written like the exam's: each has four options and one right answer. Answer them on your own, without AI and without your code open, in about two minutes each. Write your answers on one line in this step's `NOTES.md` (for example `Practice: 1 B, 2 D, 3 A, …`) before you open the answers, then mark them. They were written for this bootcamp, so they are not the exam's own questions, and they aren't graded: they add nothing to this step's submission checklist. If you miss one, read the book section its answer names. [Step 22](../step-22-know-the-exam/) brings your scores together by exam domain.
 
-**1.** A Workflow's first step reads a year of sales in pages, and the second step saves a report. The Worker is redeployed between the two steps. What happens when the run resumes? *Choose one.*
+**1.** A `show_orders` tool is meant to display an orders table widget. In Claude, the tool returns data, but no widget appears. The `ui://orders-table` resource exists. What is the most likely missing piece? *Choose one.*
 
-- **A.** The run starts again from the first step, because a redeploy clears every saved result
-- **B.** The run fails, because a Workflow can't continue across two versions of the same Worker
-- **C.** The finished first step is not run again; its saved result is used, then the second step runs
-- **D.** The run pauses until the new version's code is checked against its saved state
+- **A.** The tool's metadata doesn't name the `ui://` resource, so the host has no screen to show
+- **B.** The host caches each connector's tool list, so the widget appears only after the connector is re-added
+- **C.** The tool returns no `structuredContent`, and hosts render a widget only when that field is present
+- **D.** The server didn't send a list-changed notification after the widget had first been rendered
 
-**2.** Code outside any `step.do` in a Workflow sends an email to the manager. The manager gets the same email several times. Why? *Choose one.*
+**2.** A widget fetches `https://api.example.com/rates` directly from inside the chat, and the request is blocked. The developer asks why. What is the best explanation? *Choose one.*
 
-- **A.** The email provider retries on its side, so each send is delivered more than once
-- **B.** Code outside steps can run again on replay; put the send inside a named step
-- **C.** The manager's mail client shows one copy per alias, so one send looks like several
-- **D.** The manager's address appears in the params twice, so the loop sends to it twice
+- **A.** The widget must use the server's OAuth token to call outside APIs, and it doesn't have one yet
+- **B.** Widgets run in a sandboxed frame that may reach only the domains its resource declares
+- **C.** Widgets may make requests only while their tool call is running, and this one had ended
+- **D.** Widgets may call only the MCP server's own origin, so the server must proxy every outside API
 
-**3.** `start_sales_report` waits for the whole Workflow to finish before returning, and the tool call times out. What should it do instead? *Choose one.*
+**3.** An orders widget works in Claude. In a client that doesn't render MCP Apps, users get an empty reply. What should the tool return so both clients work? *Choose one.*
 
-- **A.** Start the Workflow instance and return its run ID straight away, for a status tool to check
-- **B.** Raise the client's tool call timeout to ten minutes, so the Workflow has time to finish
-- **C.** Stream partial results back as progress notifications, which keeps the tool call open until done
-- **D.** Start the Workflow, return at once, and push the finished report to the chat later as a notification
+- **A.** A link to a separate web page that shows the same table, in place of any text content
+- **B.** A `ui://` link in the text content, which those clients show as a link to open the widget
+- **C.** A short text summary and structured data in the tool result, with the widget as an extra
+- **D.** Structured content only, which clients without widgets read and show as a formatted table
 
-**4.** The report's final "publish" step must wait for a manager's approval, which may take two days. What should the Workflow use? *Choose one.*
+**4.** A team wants a CI job where Claude Code fixes lint errors in the widgets and the pipeline reads what it changed. Nobody watches the job. How should they run Claude Code? *Choose one.*
 
-- **A.** A Durable Object alarm that checks Neon for approval and resumes the Workflow
-- **B.** `step.sleep` for two days, then read the approval from Neon and publish if found
-- **C.** A separate Queue message that the manager's approval tool sends to the Workflow
-- **D.** `step.waitForEvent`, which the `approve_report` tool satisfies by sending the event
+- **A.** Headless with `-p` and plain text output, which the pipeline searches with grep
+- **B.** Headless with all permission checks turned off, so the job never stops for a prompt
+- **C.** Headless with `-p` and JSON output, allowing the same tools a developer uses
+- **D.** Headless with `-p`, a JSON output format and only the tools the job needs allowed
 
-**5.** A step that writes the report to Neon fails halfway and is retried. The report table now has two partial copies. What should the step be? *Choose one.*
+**5.** A sales chart widget receives 50,000 data points in its tool result, and the chat becomes slow. What is the best change? *Choose one.*
 
-- **A.** Given a longer timeout, so it finishes before the platform retries it
-- **B.** Idempotent, for example an upsert keyed by the run ID, so a retry gives the same result
-- **C.** Moved out of the Workflow into the status tool, which writes the report when it is read
-- **D.** Marked as not retryable, so a failure stops the run and leaves the rows as they are
+- **A.** Return totals by week, and let the widget ask for the detail when it is needed
+- **B.** Compress the 50,000 points into a base64 string, so the result takes fewer characters
+- **C.** Send the points in pages of 5,000 across several tool calls, so each result stays smaller
+- **D.** Keep all points, but drop every field except each point's date and amount
 
-**6.** `get_report_status` takes a run ID and returns the report. A user from another company passes a run ID they guessed and gets the report. What was missing? *Choose one.*
+**6.** A team builds three fixed widgets and lets the model pick one per request. A designer wants the model to write fresh HTML for every answer instead. Why does the bootcamp keep fixed screens here? *Choose one.*
 
-- **A.** A longer run ID, so that guessing one becomes practically impossible
-- **B.** A check that the run's tenant matches the caller's company
-- **C.** A rate limit on the status tool, so guessing many run IDs takes too long
-- **D.** Run IDs built from a hash of the company and a timestamp
+- **A.** Model-written HTML can't be bundled with React, and the bootcamp's widgets share one React bundle
+- **B.** Screens the model writes freely are hard to keep safe, so it picks from fixed ones
+- **C.** Fresh HTML costs many output tokens per answer, so fixed screens are mainly a cost choice
+- **D.** Fixed widgets render faster, and the bootcamp chose them mainly for speed
 
-**7.** Developers keep typing the same eight-line prompt to copy a step, changing only the step number each time. What is the best way to reuse it in Claude Code? *Choose one.*
+**7.** A customer's name contains `<img src=x onerror=alert(1)>`. The orders widget shows it with `innerHTML`, and the script runs. What should the widget do? *Choose one.*
 
-- **A.** A command or skill in the repo's `.claude/` folder, taking the step number
-- **B.** Put the whole prompt in `CLAUDE.md`, so the agent runs it at the start of each session
-- **C.** A `SessionStart` hook that asks which step to copy whenever a session opens
-- **D.** A saved prompt in the team wiki, which each developer pastes in and edits
+- **A.** Strip the word `onerror` from names on the server, and keep using `innerHTML` in the widget
+- **B.** Show only names that pass a list of allowed characters, and hide customers whose names fail it
+- **C.** Ask the model to clean each name before the widget receives the result of the tool call
+- **D.** Render untrusted text as text, for example with React's normal rendering, never as HTML
 
-**8.** A learner is about to have Claude in the Code tab add a Workflow with five ordered steps across several files. They want to read and agree on the approach before any source file changes. What should they do? *Choose one.*
+**8.** A learner starts a thread for step 9 in a folder on their laptop, then closes the lid and goes to class. What happens to that thread? *Choose one.*
 
-- **A.** Choose Accept edits, then read each change in the diff view after it has landed
-- **B.** Ask Claude to describe its approach, then switch to Bypass permissions to save time
-- **C.** Choose Plan mode, review the plan Claude proposes, then switch to a mode that edits
-- **D.** Turn on Worktree, so the edits wait on their own branch until the learner reads them
+- **A.** It moves itself to the cloud and finishes the widget work there in the meantime
+- **B.** It keeps running, because a project runs all its threads on Anthropic's servers
+- **C.** It pauses while the computer sleeps, and carries on once the laptop is awake
+- **D.** It ends with an error, and the unsaved work in the folder is lost
 
-**9.** A status tool returns the Workflow's entire saved state, including every page of raw sales data. Answers get slow. What should it return? *Choose one.*
+**9.** A user asks "show me last month's orders", and the model calls the sales chart tool instead of the orders table tool. Both widgets render correctly when called directly. Which fix is most direct? *Choose one.*
 
-- **A.** The saved state, paged into chunks of 100 rows, and a cursor for more
-- **B.** The last 50 log lines from the run, so the model can see how far it got
-- **C.** The full saved state, with long field names shortened to save tokens
-- **D.** The run's status, the current step, and the finished report when it is done
+- **A.** Merge the two tools into one that returns both widgets, so the right one is always on screen
+- **B.** Rewrite each tool's description to say which question it answers and which screen it shows
+- **C.** Add a server instruction that sends order questions to the table tool and sales questions to the chart
+- **D.** Set `tool_choice` so that the table tool is preferred when a question mentions orders
 
-**10.** A run fails at step three with "Neon timeout" and stops after its retries. Which tool response helps the model most? *Choose one.*
+**10.** A team asks how to test a widget before trying it in Claude and ChatGPT. Which approach fits the book's advice? *Choose one.*
 
-- **A.** "failed", so the model knows the job is over and can tell the user to try again later
-- **B.** The error text from Neon, so the model can explain the timeout to the user
-- **C.** The failed step, a plain reason, and what to do next, such as starting a new run
-- **D.** A status of "retrying", so the user waits for the run to recover
+- **A.** Type-check the widget bundle and run its linter, then try it once in Claude
+- **B.** Deploy to a preview Worker and click through it in Claude with a colleague
+- **C.** Test the page in a test host with sample results, and check each of its states
+- **D.** Take a screenshot of the widget in one client and compare it with the designer's mock-up
 
-**11.** A Workflow step must retry an outside API in an hour, and nothing needs to run meanwhile. What should it use? *Choose one.*
+**11.** A "Next page" button in the orders widget must load more orders. How should the widget get them? *Choose one.*
 
-- **A.** A `setTimeout` of one hour inside a `step.do`, so the timer runs as part of the saved step
-- **B.** A loop inside a step that checks the clock until an hour has passed, then calls the API
-- **C.** `step.sleep` for an hour: the run pauses without using CPU and resumes after the wait
-- **D.** A cron trigger every hour that calls the API for every run that is waiting to retry
+- **A.** Call `/mcp` itself with a copy of the user's token that the tool result put into the widget
+- **B.** Include every page in the first tool result, so the button only shows rows the widget already has
+- **C.** Send the model a chat message asking it to call the tool for the next page on the user's behalf
+- **D.** Ask the host to call the server's tool, so the call runs as the signed-in user, with its checks
 
-**12.** A manager approved a report two days ago. They were removed from the company before the publish step runs. What should the publish step do? *Choose one.*
+**12.** The orders widget has a hard-coded white background. In a host's dark mode, it shows as a glaring white box. What should it do? *Choose one.*
 
-- **A.** Re-check the approver's current membership and role just before publishing, and stop if they're gone
-- **B.** Publish, because the approval was valid when it was given and is saved in the Workflow's state
-- **C.** Publish, then send the remaining managers a note that the approver has since left the company
-- **D.** Restart the Workflow from the beginning, so a new manager approves the report from scratch
+- **A.** Use the theme and style variables the host passes in, with fallbacks for any that are missing
+- **B.** Ship two separate widgets, one for light and one for dark, and let the model choose between them per answer
+- **C.** Force a light theme everywhere, so the widget looks the same in every client and every mode
+- **D.** Detect the operating system's colour scheme only, and ignore the host's own theme setting
 
-**13.** A report Workflow waits in `step.waitForEvent` for an approval. How does the `approve_report` tool resume it? *Choose one.*
+**13.** A status widget shows each order's state only as a green or red dot. Some users can't tell the colours apart. What should change? *Choose one.*
 
-- **A.** It starts the Workflow again with an `approved` flag, so the new run skips straight to publishing
-- **B.** It writes `approved` to Workers KV, and a loop in the Workflow checks KV every few seconds
-- **C.** It redeploys the Worker, which wakes every waiting Workflow run so each one checks for approval
-- **D.** After checking the caller may approve, it sends that one run the event type the step is waiting for
+- **A.** Use brighter shades of green and red, so the difference between the two colours stands out more
+- **B.** Show the state's name in a tooltip that appears when the user hovers over the dot
+- **C.** Leave the widget as it is, as the model's text reply beside it already describes each state
+- **D.** Add a text label for each state, use proper HTML elements and make the widget work from the keyboard
 
-**14.** A developer names Workflow steps with the time, such as `step.do("load-" + Date.now(), ...)`. After a restart, finished steps run again. Why? *Choose one.*
+**14.** A widget loads React from a CDN with a `<script>` tag. In the chat, it renders blank. What does this bootcamp do? *Choose one.*
 
-- **A.** `Date.now()` is blocked in Workflows, so the name becomes empty and the step can't save its result
-- **B.** Saved results are matched by step name, so a name that changes never matches and the step reruns
-- **C.** Step names must be shorter than ten characters, and longer names make the step's result fail to save
-- **D.** Each restart deletes the saved results, and the time in the name has nothing to do with it
+- **A.** Switch to a better-known CDN, as hosts allow scripts from the largest public CDNs by default
+- **B.** Inline only the CSS in the HTML file, and keep loading React from the CDN as it is large
+- **C.** Bundle React and the widget's code into one self-contained HTML file as the `ui://` resource
+- **D.** Ask each user to allow the CDN in their client's settings once, before they first open the widget
 
-**15.** A Workflow step returns the full year of raw sales rows, about 60 MB, so the next step can use them. What is the better design? *Choose one.*
+**15.** A delete button in the orders widget calls `delete_order`. The tool is marked as app-only, so the model never sees it. Is that enough protection? *Choose one.*
 
-- **A.** Return the rows as they are, as Workflows store any step result, whatever its size
-- **B.** Split the year into twelve steps that each return a month of rows, so each result stays under the limit
-- **C.** Keep the rows in a module variable, so the next step can read them without saving anything at all
-- **D.** Write the rows to Neon, returning a small reference from the step for the next step to read
+- **A.** No: the server must still check the role, then confirm the delete, as anyone can call the tool
+- **B.** Yes: a tool the model can't see can only be called from the widget, which shows the button to admins only
+- **C.** Yes, as long as the widget itself checks the user's role before it shows the delete button to them
+- **D.** No: app-only tools are refused by ChatGPT, so the delete button must be removed from the widget
 
 ### Answers
 
 <details>
 <summary>Open the answers only after you have answered all fifteen</summary>
 
-**1. C.** Durable execution saves each finished step's result, so a resumed run skips it. (A) and (B) describe a job with no durability, and (D) invents a check the platform doesn't make. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**1. A.** A tool links to its screen through its metadata, which names the `ui://` resource. (B) blames a cache, but reconnecting doesn't add a link the tool never declared, (C) invents a rule, since the widget comes from the tool's metadata whatever the result holds, and (D) is about list changes, not rendering. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**2. B.** Only a step's result is saved; code outside steps may run again when the run resumes. (A), (C) and (D) invent causes. *Domain 1, Agents and Workflows (1.3 Agent Pattern Diagnosis). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**2. B.** The page runs in a sandbox that allows only what it declares; live data usually comes through a tool call via the host. (A) misplaces the token, (C) invents a timing rule, since a widget can make requests while it is shown, and (D) is too strong, because declared domains are allowed. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/)
 
-**3. A.** A tool starts long work and returns a handle the model can check. (B) still holds one call open for the whole job, and the server doesn't control the client's timeout, (C) keeps long work in one call, and (D) assumes a stateless server can push into the chat later, leaving the model with no handle. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/)
+**3. C.** Every screen needs a text answer behind it, so the tool is useful without the widget. (A) sends users away, (B) gives those clients a link they can't open, and (D) assumes clients format structured content for people, which they don't. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.9 What if the AI app shows no screens?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/a-text-answer-behind-every-screen/)
 
-**4. D.** Waiting for an outside event is what `step.waitForEvent` does, using no CPU while paused. (A) polls from a second system, (B) waits the full two days even when approval comes early and misses a late one, and (C) adds a second system for no gain. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/)
+**4. D.** Non-interactive runs use print mode with machine-readable output and a narrow set of allowed tools. (A) gives the pipeline free text to scrape and sets no tool limit, (B) removes every guard on an unwatched job, and (C) gives an unwatched job far more tools than fixing lint needs. *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.7 The same agent outside the app](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/outside-the-app/)
 
-**5. B.** Steps are retried, so each must give the same result if it runs twice. (A) doesn't stop retries after a real failure, (C) mixes reading with writing, and (D) leaves partial data. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [19.6 How do you change tables that are in use?](https://agentfactory.panaversity.org/building-ai-workers/business-data-and-retrieval/changing-the-tables-safely/)
+**5. A.** Shape the payload to what the screen needs, and fetch detail on demand. (B) keeps the volume in another form, (C) multiplies calls for the same volume, and (D) trims fields but still sends 50,000 points. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**6. B.** Every lookup checks ownership against the caller's company. (A) and (D) rely on IDs being hard to guess, and (C) slows guessing but doesn't stop a correct guess. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [18.12 What can still leak after the token is checked?](https://agentfactory.panaversity.org/building-ai-workers/securing-connectors/what-else-carries-the-company/)
+**6. B.** Open screens are hard to keep safe; fixed or approved-part screens keep control with the developer. (A), (C) and (D) name side effects, not the reason: build, cost and speed matter less than keeping the screens safe. *Domain 8, Tools and MCP (8.3 Capability Mechanism Selection). Read:* [20.10 Should the AI design the screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/screens-the-ai-designs/)
 
-**7. A.** A shared, parameterised command or skill makes a repeated procedure one step. (D) still means pasting and editing by hand every time, (B) runs it when nobody asked, and (C) fires on every session instead of when someone wants a copy. *Domain 3, Claude Code (3.2 Claude Code Customization and Extension). Read:* [16.4 Who starts a skill: you or the agent](https://agentfactory.panaversity.org/building-ai-workers/skills-and-plugins/commands-and-who-may-start-them/)
+**7. D.** Text you didn't write is shown as text. (A) is a fragile blocklist, (B) hides real customers, and (C) asks the model to do a security job. *Domain 7, Security and Safety (7.1 Prompt Injection and Jailbreak Defense). Read:* [20.7 What if the data holds page code?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/untrusted-text-on-the-screen/)
 
-**8. C.** Plan mode explores the code and proposes a plan without editing source files, so the approach is agreed first. (A) reviews after the change, (B) removes the checks it was meant to give, and (D) still edits files, only on another branch. *These app details were checked against Anthropic's docs in December 2026, and the app's names may change.* *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.3 Permissions, and plan before you act](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/permissions-and-plan/)
+**8. C.** A thread on your own computer runs only while that computer is awake with Remote Control on. (A) doesn't happen on its own, (B) is true only of cloud threads, and (D) is false: the thread pauses and nothing is lost. *These app details were checked against Anthropic's docs in December 2026, and the app's names may change.* *Domain 3, Claude Code (3.1 Claude Code Operation). Read:* [12.6 Many sessions at once: a coordinator, threads and side chats](https://agentfactory.panaversity.org/building-ai-workers/agentic-coding/many-sessions/)
 
-**9. D.** Shape the result to what the model needs. (A) still feeds raw data to the model a page at a time, (B) gives noisy logs instead of a status and result, and (C) trims a little text while every page of raw data still comes back. *Domain 8, Tools and MCP (8.1 Tool Design and Response Shaping). Read:* [17.2 How does the model pick the right tool?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/a-tool-is-its-description/)
+**9. B.** The model chooses screens through the tools' names and descriptions. (A) doubles the payload, (C) adds guidance far from the tools while their descriptions still mislead, and (D) is a Messages API setting, not something a server can set for Claude or ChatGPT. *Domain 6, Prompt and Context Engineering (6.2 Prompt Revision). Read:* [17.2 How does the model pick the right tool?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/a-tool-is-its-description/)
 
-**10. C.** A useful failure says where, why and what next. (A) is too thin, (B) passes on internals without saying what to do, and (D) misreports a run that has stopped. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [17.3 What should a tool say when it fails?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/errors-that-say-what-to-do-next/)
+**10. C.** Test the page on its own with sample data first, then in each client. (A) checks the code, not how the page behaves with real results, (B) tests by hand in one client with no fixed sample data, and (D) is one manual look. *Domain 4, Eval, Testing, and Debugging (4.1 Evaluation Design). Read:* [MCP Apps field guide F1, Testing a page](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/field-guide-mcp-apps/#f1-testing-a-page)
 
-**11. C.** Durable sleeps are part of the Workflow, survive redeploys and cost nothing while waiting. (A) holds a step open past what a step should run, and the timer doesn't survive a restart, (B) burns CPU for an hour, and (D) rebuilds by hand the waiting a Workflow already gives you. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**11. D.** A widget's tool calls go through the host, acting as the signed-in user, so the server checks them like any other call. (A) puts a token in the page, where any script in it could take it, (B) sends far too much data up front, and (C) works, but slowly and indirectly, and spends model turns on a button click. *Domain 8, Tools and MCP (8.2 MCP Server Development and Integration). Read:* [20.4 Who does a click act as?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/who-a-click-acts-as/)
 
-**12. A.** Authority is checked at the moment of the consequential action, not only when the work began. (B) trusts a right that no longer exists, (C) publishes first and reports later, and (D) redoes all the work when the step only needed to stop. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [20.14 How does a program sign in with no person?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/machines-with-no-person/)
+**12. A.** MCP Apps pass the host's theme into the widget, so it can match the chat around it. (B) doubles the widgets and gives the model a styling job, (C) keeps the glare the user complained about, and (D) can disagree with the host, which may differ from the operating system. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.3 How does a tool get a screen?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/how-an-mcp-app-works/)
 
-**13. D.** A waiting run resumes when an event of the expected type is sent to that instance. (A) starts a second run and leaves the first waiting, (B) replaces a durable wait with polling, and (C) has nothing to do with resuming a run. *Domain 1, Agents and Workflows (1.1 Architecture and Runtime Selection). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**13. D.** Widgets are part of the product, so accessibility rules apply: never colour alone, and work with keyboards and screen readers. (A) still depends on telling two colours apart, (B) hides the label from keyboard and touch users, and (C) makes the screen unusable for some people. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [MCP Apps field guide F2, The interactive-connector checklist](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/field-guide-mcp-apps/#f2-the-interactive-connector-checklist)
 
-**14. B.** Step names must be fixed, as the Workflow matches each step with its saved result by name. (A) invents a rule; the problem is a name that changes; (C) invents a length limit; and (D) is false; keeping results across restarts is the point of durable execution. *Domain 4, Eval, Testing, and Debugging (4.2 Failure-Mode Diagnosis). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**14. C.** The widget runs in a sandbox that blocks outside origins unless declared; a self-contained bundle needs nothing from outside. (A) invents a default allow-list, (B) still loads the script the sandbox blocks, and (D) puts a setup step on every user. *Domain 2, Applications and Integration (2.2 Application Boundary and Surface Behavior). Read:* [20.6 What can the page reach?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/the-sandbox/)
 
-**15. D.** Step results are saved and have size limits, so large data goes to storage and steps pass references. (A) ignores the limits on saved step results, (B) shrinks each result but still saves the raw data in the Workflow's state, and (C) keeps data in memory, lost the next time the run resumes on another machine. *Domain 2, Applications and Integration (2.4 Integration Resilience). Read:* [17.4 What if a different copy answers the next call?](https://agentfactory.panaversity.org/building-ai-workers/connectors-and-mcp/stateless-servers/)
+**15. A.** Hiding a tool from the model is not access control; the server checks every call, whoever sends it. (B) trusts the screen to protect a tool anyone with a token can call, (C) puts the check in code the user's browser runs, and (D) invents a ChatGPT rule and misses the real problem. *Domain 7, Security and Safety (7.2 Deterministic Guardrails and Least Privilege). Read:* [20.5 Does hiding a tool protect it?](https://agentfactory.panaversity.org/building-ai-workers/mcp-apps/hidden-is-not-protected/)
 
 </details>
 
@@ -271,26 +277,25 @@ Deploy, then give me prompts to try in Claude and ChatGPT that start a report, c
 Submit through your **fork**, following [SUBMITTING.md](../SUBMITTING.md). ⛔ Do not open a pull request to the bootcamp repo.
 
 - [ ] Your fork is synced with the bootcamp repo
-- [ ] All code for this step is in `step-13-cloudflare-workflows/` and pushed to your fork
+- [ ] All code for this step is in `step-09-generative-ui-mcp-apps/` and pushed to your fork
 - [ ] No secrets are committed (`.dev.vars.example` only)
 - [ ] The server is deployed to your own Cloudflare account and the `/mcp` URL works
-- [ ] Tenant isolation: every Workflow run carries the tenant envelope, and status and approval tools refuse another company's runs
-- [ ] Authority at run time: a test demotes the approver between approval and publish, and the report is not published
+- [ ] Tenant isolation: widgets show only the signed-in company's data, and every tool a widget calls re-checks the caller's company
 - [ ] It works in claude.ai or Claude Desktop
 - [ ] It works in ChatGPT (custom MCP server)
-- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a report being started, checked until it finishes, and approved in **Claude** and **ChatGPT**
+- [ ] Screenshots are committed in this step's folder as `claude.png` and `chatgpt.png` (add more files if you need them, and crop out anything private), showing a React widget (table, chart or form) rendering in the chat in **Claude** and **ChatGPT**
 - [ ] NOTES.md starts with this step's live `/mcp` URL
 - [ ] **[Reflection](../docs/take-charge-of-your-own-learning.md#after-each-step-reflect):** `NOTES.md` ends with three lines in your own words: what you learned, what was hard and how you got past it, and what you will learn next on your own
-- [ ] Tagged `step-13-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
+- [ ] Tagged `step-09-done` and pushed (in GitHub Desktop: **History**, right-click the commit, **Create Tag…**, then **Push origin**)
 - [ ] Submitted once through the [form](https://forms.gle/u1m8F7UjDJxk3J9M6), or your response there updated: fork URL, the last step you completed and its live server URL (see [SUBMITTING.md](../SUBMITTING.md#8-submit-your-work))
 
 ## References
 
-- [Cloudflare Workflows](https://developers.cloudflare.com/workflows/)
-- [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/)
-- [Workflows limits](https://developers.cloudflare.com/workflows/reference/limits/)
-- [Workflows pricing](https://developers.cloudflare.com/workflows/reference/pricing/)
+- [MCP Apps overview](https://modelcontextprotocol.io/extensions/apps/overview)
+- [SEP-1865: MCP Apps](https://modelcontextprotocol.io/seps/1865-mcp-apps-interactive-user-interfaces-for-mcp)
+- [`ext-apps` SDK](https://github.com/modelcontextprotocol/ext-apps)
+- [Built-in skill: `build-mcp-app` (see `.claude/skills/`)](../.claude/skills/build-mcp-app/SKILL.md)
 
 ---
 
-← [Step 12: Background Work with Queues](../step-12-queues/) · [Roadmap](../README.md#roadmap) · [Step 14: Long-Running Work with Tasks](../step-14-tasks/) →
+← [Step 08: Search by Meaning with pgvector: Answers That Cite or Abstain](../step-08-semantic-search-pgvector/) · [Roadmap](../README.md#roadmap) · [Step 10: Skills over MCP](../step-10-skills-over-mcp/) →
