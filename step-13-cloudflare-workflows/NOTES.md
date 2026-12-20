@@ -1,45 +1,43 @@
-# Step 12: Background Bulk Order Imports (Cloudflare Queues)
+﻿# Step 13: Durable Jobs with Cloudflare Workflows
 
-## Live Deployment
-- **MCP Endpoint URL:** `https://learn-mcp-step-12.asmayaseen.workers.dev/mcp`
-- **Worker Name:** `learn-mcp-step-12`
-- **Queue Producer:** `env.ORDER_IMPORTS_QUEUE` -> `learn-mcp-step-12-order-imports`
-- **Queue Consumer:** `learn-mcp-step-12-order-imports` (maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 3, DLQ: `learn-mcp-step-12-order-imports-dlq`)
-- **DLQ Consumer:** `learn-mcp-step-12-order-imports-dlq` (maxBatchSize: 10, maxBatchTimeout: 5, maxRetries: 0)
+## Overview
+Implemented a durable, multi-step year-end sales report workflow using **Cloudflare Workflows** (`WorkflowEntrypoint`) that computes tenant-scoped sales metrics, pauses for manager approval, and publishes or refuses the report upon receiving an approval event.
 
-## What Was Built
-- Migration `009_imports.sql` added `imports` and `import_rows` tables with Row-Level Security (RLS) policies across tenant databases.
-- `src/imports.ts` handles CSV parsing, batch queuing to Cloudflare Queues, and idempotent per-row processing.
-- `src/index.ts` exposes two new MCP tools:
-  - `bulk_import_orders`: validates input CSV, creates an import job record, and enqueues rows for background processing.
-  - `get_import_status`: polls import progress (`isFinished`, `status`, row counts, and per-row error reasons).
+## Infrastructure & Configuration
+- **Worker:** `learn-mcp-step-13` (`https://learn-mcp-step-13.asmayaseen.workers.dev`)
+- **MCP Endpoint:** `https://learn-mcp-step-13.asmayaseen.workers.dev/mcp`
+- **Workflow Export & Binding:** `SalesReportWorkflow` (`SALES_REPORT_WORKFLOW`, workflow name: `generate_sales_report`)
+- **Queues Created:**
+  - `learn-mcp-step-13-order-imports`
+  - `learn-mcp-step-13-order-imports-dlq`
+- **Database Table:** `public.sales_reports` (created via owner migration in Neon PostgreSQL)
+- **Permissions:** Granted `SELECT, INSERT, UPDATE, DELETE` on `public.sales_reports` to `stockroom_connector`
 
-## Configuration Fix
-- During deployment with `cf v1.1.0`, `cloudflare.config.ts` required:
-  - `worker.triggers` as an **array** instead of an object.
-  - `name` key instead of `queue` inside `triggers.queue(...)` and `bindings.queue(...)`.
-- Updating `BETTER_AUTH_URL` in `.dev.vars` from `step-11` to `https://learn-mcp-step-12.asmayaseen.workers.dev` and re-deploying resolved the OAuth handshake refusal in Claude.
+## Files Added / Updated
+- `src/sales-report-workflow.ts`: Implements `SalesReportWorkflow` with durable steps:
+  1. `ensure-reports-table`
+  2. `compute-sales-summary` (monthly breakdown, top 5 products, top 5 customers)
+  3. `save-draft-report` (`awaiting_approval`)
+  4. `wait-for-approval` (`step.waitForEvent` with `type: "report_approval"`, timeout: `7 days`)
+  5. `publish-or-refuse-report` (re-validates approver admin role and starter membership before marking `published` / `rejected` / `refused`)
+- `src/index.ts`: Exported `SalesReportWorkflow` and registered 3 new MCP tools:
+  - `start_sales_report` (starts workflow and returns `runId`)
+  - `get_report_status` (reads status and `summary_json` from `sales_reports`)
+  - `approve_report` (admin-only; sends `report_approval` event to the workflow instance)
+- `cloudflare.config.ts`: Added `SalesReportWorkflow` export and `SALES_REPORT_WORKFLOW` binding with `name: "generate_sales_report"`.
 
-## Test Results
+## Issues Encountered & Fixes
+1. **Missing Workflow Options in `cf` v1.2.0 config:** Added `{ name: "generate_sales_report" }` to both `exports.workflow()` and `bindings.workflow()`.
+2. **TypeScript Type Narrowing:** Cast `params.hyperdriveBinding` to `TenantContext["hyperdriveBinding"]`.
+3. **Missing Queues on Deploy:** Created both `learn-mcp-step-13-order-imports` and `learn-mcp-step-13-order-imports-dlq` via `npx cf queues create`.
+4. **Stale `BETTER_AUTH_URL` Secret:** Updated `.dev.vars` from `step-12` to `step-13` and redeployed with `--secrets-file .dev.vars`.
+5. **Neon `permission denied for schema public`:** Removed runtime `CREATE TABLE IF NOT EXISTS` queries and created `public.sales_reports` via owner migration with explicit grants to `stockroom_connector`.
 
-### Claude (`claude.png`, `claude01.png`–`claude04.png`)
-- Connector `learn-mcp-step-12` connected cleanly with both `bulk_import_orders` and `get_import_status` visible.
-- Tested CSV import (`IMP-F1F3F5FD`): finished with `isFinished: true` and `status: completed_with_errors`, reporting exact per-row reasons:
-  - `ORD-Q101`, `ORD-Q102`: `Customer 'CUST-01' not found in your company.`
-  - `BAD-103`: `Invalid orderId (must start with ORD-).`
-  - `ORD-Q104`: `Invalid quantity '0' (must be a positive integer).`
-
-### ChatGPT (`chatgpt.png`, `chatgpt01.png`)
-- Connected to `https://learn-mcp-step-12.asmayaseen.workers.dev/mcp` and ran lookup + `bulk_import_orders` + `get_import_status` (`IMP-446AE6EE`).
-- Finished with `completed_with_errors` and `isFinished: true`:
-  - `ORD-G301`, `ORD-G302`: `Customer CUST-01 not found`
-  - `BAD-303`: `Invalid order ID`
-  - `ORD-G304`: `Quantity must be positive`
-
-## Note on File Uploads Extension
-For production bulk imports, pairing Cloudflare Queues with an object store (such as Cloudflare R2) allows accepting uploaded CSV files directly instead of pasting raw CSV text into the chat prompt, while keeping the MCP tool call fast by passing only a file reference or job ID into the queue.
-
-## Reflection
-1. Moving bulk order processing into Cloudflare Queues keeps MCP tool calls responsive and prevents timeouts while still tracking every row's outcome.
-2. Per-row error reporting in `import_rows` makes debugging partial failures straightforward across both Claude and ChatGPT.
-3. Checking config schema definitions and verifying `BETTER_AUTH_URL` early saved time when moving from Step 11 to Step 12.
+## Verification (End-to-End Tested)
+Successfully verified the complete lifecycle (`start_sales_report` → `get_report_status` → `approve_report`) on both **Claude** and **ChatGPT**:
+- **Claude Run ID:** `RPT-5D7FE99F` (`awaiting_approval` → `published`)
+- **ChatGPT Run ID:** `RPT-1DDB5050` (`awaiting_approval` → `published`)
+- **2026 Report Summary (`asmayaseen9960 Studio`):**
+  - Total Revenue: `314,700` (11 orders across Jan, Feb, Mar, Apr, Dec)
+  - Top Product: Red Chili Powder 5kg (51 units, 125,000)
+  - Top Customer: Karachi Foods (5 orders, 136,300)
