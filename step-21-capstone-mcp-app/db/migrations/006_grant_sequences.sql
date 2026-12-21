@@ -1,0 +1,2 @@
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO stockroom_connector;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA staging TO stockroom_connector;
