@@ -1,4 +1,4 @@
-﻿# Security Threat Model — `learn-mcp-step-16`
+﻿# Security Threat Model — `learn-mcp-step-18`
 
 ## 1. Assets to Protect
 - **Multi-tenant business data (Neon / Hyperdrive):** orders, order items, products, policies, and sales reports scoped by `orgId`.

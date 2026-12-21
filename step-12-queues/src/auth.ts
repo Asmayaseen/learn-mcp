@@ -14,7 +14,7 @@ export function resolveBaseUrl(env: Env, requestUrl?: string): string {
 	if (requestUrl) {
 		return new URL(requestUrl).origin;
 	}
-	return "https://learn-mcp-step-09.asmayaseen.workers.dev";
+	return "https://learn-mcp-step-12.asmayaseen.workers.dev";
 }
 
 export function resolveMcpResourceUrl(env: Env, requestUrl?: string): string {
@@ -42,7 +42,7 @@ export function createAuth(env: Env, requestUrl?: string) {
 		trustedOrigins: [
 			baseURL,
 			"http://localhost:8787",
-			"https://learn-mcp-step-09.asmayaseen.workers.dev",
+			"https://learn-mcp-step-12.asmayaseen.workers.dev",
 			"https://claude.ai",
 			"https://chatgpt.com",
 		],

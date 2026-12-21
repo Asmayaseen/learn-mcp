@@ -242,7 +242,7 @@ async function enforceWriteRateLimit(env: Env, caller: TenantContext) {
 }
 function createServer(env: Env, caller: TenantContext, baseURL: string): McpServer {
 	const server = new McpServer({
-		name: "learn-mcp-step-11",
+		name: "learn-mcp-step-15",
 		version: "1.0.0",
 	});
 

@@ -1,0 +1,74 @@
+[
+  {
+    "orgId": "demo_org",
+    "question": "Can I give a 15% discount to a new customer?",
+    "expectedDocument": "discount-policy",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "demo_org",
+    "question": "What discount do repeat orders over $5,000 get?",
+    "expectedDocument": "discount-policy",
+    "expectedLine": 2
+  },
+  {
+    "orgId": "demo_org",
+    "question": "What is our returns rule for opened items?",
+    "expectedDocument": "returns-policy",
+    "expectedLine": 2
+  },
+  {
+    "orgId": "demo_org",
+    "question": "How many days do customers have to return unopened items?",
+    "expectedDocument": "returns-policy",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "demo_org",
+    "question": "What are our Net 30 invoice credit terms?",
+    "expectedDocument": "credit-terms",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "demo_org",
+    "question": "What is the weather forecast and cricket match score today?",
+    "expectedDocument": "abstain",
+    "expectedLine": null
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "What is the maximum first-order discount for a new customer?",
+    "expectedDocument": "discount-policy",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "Do bulk orders over $10,000 get a volume discount?",
+    "expectedDocument": "discount-policy",
+    "expectedLine": 2
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "Can opened items be returned if they are not defective?",
+    "expectedDocument": "returns-policy",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "Is there a restocking fee on unopened merchandise returns?",
+    "expectedDocument": "returns-policy",
+    "expectedLine": 2
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "What are our standard invoice payment terms after credit approval?",
+    "expectedDocument": "credit-terms",
+    "expectedLine": 1
+  },
+  {
+    "orgId": "acme_supply",
+    "question": "Recommend a good vacation movie and pasta recipe",
+    "expectedDocument": "abstain",
+    "expectedLine": null
+  }
+]

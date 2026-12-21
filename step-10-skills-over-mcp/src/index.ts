@@ -196,7 +196,7 @@ async function listUserCompanies(env: Env, userId: string): Promise<CompanyOptio
 
 function createServer(env: Env, caller: TenantContext, baseURL: string): McpServer {
 	const server = new McpServer({
-		name: "learn-mcp-step-09",
+		name: "learn-mcp-step-10",
 		version: "1.0.0",
 	});
 
