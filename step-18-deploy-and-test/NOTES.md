@@ -19,6 +19,3 @@
 
 ## Defence Video
 - Link: https://drive.google.com/file/d/1pESDu3cbRUnE8oQLjJhQebOT5utAniam/view?usp=sharing
-
-## Defence Video
-- Link: https://drive.google.com/file/d/1pESDu3cbRUnE8oQLjJhQebOT5utAniam/view?usp=sharing

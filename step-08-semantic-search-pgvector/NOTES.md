@@ -20,8 +20,6 @@
 - **Retrieval Evaluation (`evals/retrieval.json`):** 100% pass rate across policy citation and off-topic abstention cases.
 - **Claude MCP Client (`claude.png`, `claude01.png`, `claude02.png`, `claude03.png`):** Verified OAuth login, `add_policy_document` ingestion, `search_sales_policy` line-level citations (`discount-policy:L2`), off-topic abstention, and `find_products` semantic catalog lookup.
 - **ChatGPT MCP Client (`chatgpt.png`, `chatgpt01.png`, `chatgpt02.png`, `chatgpt03.png`):** Verified Developer Mode OAuth connector, `search_sales_policy` citations (`discount-policy` Line 2), off-topic abstention, and `find_products` catalog search.
-## Defence Video
-- Link: https://drive.google.com/file/d/1ZaqNY2W7Sk8gg_4MK6lKvUW6Vw8QKH6l/view?usp=sharing
 
 ## Defence Video
 - Link: https://drive.google.com/file/d/1ZaqNY2W7Sk8gg_4MK6lKvUW6Vw8QKH6l/view?usp=sharing

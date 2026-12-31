@@ -24,8 +24,6 @@ https://learn-mcp-step-10.asmayaseen.workers.dev/mcp
 - **What I learned:** How to expose shared and per-company dynamic skills over MCP using `cacheScope: "private"`, quoted untrusted data blocks, and content digests that change whenever a company's playbook is updated.
 - **What was hard and how I got past it:** Verifying how different clients handle the Skills extension and resolving deployment details (`BETTER_AUTH_SECRET` handling and keeping tool descriptions clear); validating everything step-by-step in MCP Inspector and ChatGPT confirmed both the skills flow and the safe fallback behavior.
 - **What I will learn next on my own:** Per-user state with Durable Objects in Step 11 and writing automated tenant-isolation tests for MCP skills.
-## Defence Video
-- Link: https://drive.google.com/file/d/1AgHvKWDuLw921rsD1oyyAAJY07sL7yQn/view?usp=sharing
 
 ## Defence Video
 - Link: https://drive.google.com/file/d/1AgHvKWDuLw921rsD1oyyAAJY07sL7yQn/view?usp=sharing

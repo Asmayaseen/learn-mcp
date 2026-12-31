@@ -15,6 +15,3 @@ Practice: 1 B, 2 C, 3 D, 4 A, 5 B, 6 C, 7 A, 8 D, 9 C, 10 A, 11 B, 12 D, 13 C, 1
 
 ## Defence Video
 - Link: https://drive.google.com/file/d/1oiJXaSyG6RAUGWHblEX0S-kBzWdLE19k/view?usp=drive_link
-
-## Defence Video
-- Link: https://drive.google.com/file/d/1oiJXaSyG6RAUGWHblEX0S-kBzWdLE19k/view?usp=drive_link
