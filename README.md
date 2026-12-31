@@ -469,3 +469,14 @@ Most AI courses teach you to build agents. *The AI Agent Factory* teaches you to
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Defence Videos
+
+| Step | Topic | Video Link |
+| :--- | :--- | :--- |
+| Step 4 | Auth | [Watch Video](https://drive.google.com/file/d/1oiJXaSyG6RAUGWHblEX0S-kBzWdLE19k/view?usp=drive_link) |
+| Step 8 | Semantic Search & pgvector | [Watch Video](https://drive.google.com/file/d/1ZaqNY2W7Sk8gg_4MK6lKvUW6Vw8QKH6l/view?usp=sharing) |
+| Step 10 | Skills over MCP | [Watch Video](https://drive.google.com/file/d/1AgHvKWDuLw921rsD1oyyAAJY07sL7yQn/view?usp=sharing) |
+| Step 15 | Events | [Watch Video](https://drive.google.com/file/d/1ydHM5UJxlTxPiJwOj0vNLfi74OQlLGUb/view?usp=sharing) |
+| Step 18 | Deploy and Test | [Watch Video](https://drive.google.com/file/d/1pESDu3cbRUnE8oQLjJhQebOT5utAniam/view?usp=sharing) |
+| Step 21 | Capstone MCP App | [Watch Video](https://drive.google.com/file/d/1C3b2alPhZda9E_5Ek3yraz49JVdqh54b/view?usp=sharing) |

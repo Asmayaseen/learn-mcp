@@ -22,3 +22,6 @@
 - **ChatGPT MCP Client (`chatgpt.png`, `chatgpt01.png`, `chatgpt02.png`, `chatgpt03.png`):** Verified Developer Mode OAuth connector, `search_sales_policy` citations (`discount-policy` Line 2), off-topic abstention, and `find_products` catalog search.
 ## Defence Video
 - Link: https://drive.google.com/file/d/1ZaqNY2W7Sk8gg_4MK6lKvUW6Vw8QKH6l/view?usp=sharing
+
+## Defence Video
+- Link: https://drive.google.com/file/d/1ZaqNY2W7Sk8gg_4MK6lKvUW6Vw8QKH6l/view?usp=sharing

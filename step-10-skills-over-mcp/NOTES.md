@@ -26,3 +26,6 @@ https://learn-mcp-step-10.asmayaseen.workers.dev/mcp
 - **What I will learn next on my own:** Per-user state with Durable Objects in Step 11 and writing automated tenant-isolation tests for MCP skills.
 ## Defence Video
 - Link: https://drive.google.com/file/d/1AgHvKWDuLw921rsD1oyyAAJY07sL7yQn/view?usp=sharing
+
+## Defence Video
+- Link: https://drive.google.com/file/d/1AgHvKWDuLw921rsD1oyyAAJY07sL7yQn/view?usp=sharing
