@@ -1,4 +1,4 @@
-﻿https://learn-mcp-step-04.asmayaseen.workers.dev/mcp
+https://learn-mcp-step-04.asmayaseen.workers.dev/mcp
 
 ## Step 04 Notes — Authentication & Organization Multi-Tenancy
 

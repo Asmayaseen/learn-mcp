@@ -1,4 +1,4 @@
-﻿# Step 15: Events (`step-15-events`)
+# Step 15: Events (`step-15-events`)
 
 - **Live URL:** `https://learn-mcp-step-15.asmayaseen.workers.dev`
 - **MCP Endpoint:** `https://learn-mcp-step-15.asmayaseen.workers.dev/mcp`
