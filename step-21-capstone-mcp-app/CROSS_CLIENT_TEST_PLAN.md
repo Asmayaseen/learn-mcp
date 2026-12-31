@@ -2,7 +2,7 @@
 
 | Check | claude.ai | Claude Desktop | ChatGPT |
 | :--- | :--- | :--- | :--- |
-| Connect /mcp URL | Pending | Pending | Pending |
-| list_recent_events returns 5 events | Pending | Pending | Pending |
-| events_subscribe blocks https://localhost/hook | Pending | Pending | Pending |
-| answer_business_question returns recent_orders | Pending | Pending | Pending |
+| Connect /mcp URL | PASS | Pending | PASS |
+| list_recent_events returns 5 events | PASS | Pending | PASS |
+| events_subscribe blocks https://localhost/hook | PASS | Pending | PASS |
+| answer_business_question returns recent_orders | PASS | Pending | PASS |

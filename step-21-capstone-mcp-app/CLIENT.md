@@ -10,12 +10,26 @@
 - **Out of Scope:** Public e-commerce storefront, barcode hardware drivers, and automated bank payouts.
 
 ## 3. Suggested Pricing (Monthly)
-- **Price:** /month per company (Pro tier).
-- **Cost Basis:** Cloudflare Workers + D1 + KV + Queues (~-/mo base) and Neon Postgres (~/mo shared tier), leaving healthy margin while plan limits cap runaway usage.
+- **Price:** $49/month per company (Pro tier).
+- **Cost Basis:** Cloudflare Workers + D1 + KV + Queues (~$5–$10/mo base) and Neon Postgres (~$19/mo shared tier), leaving healthy margin while plan limits cap runaway usage.
 
 ## 4. Demo Feedback & Five Acceptance Tests
-1. **Tenant Isolation:** Staff from Company A cannot see Company B's orders, events, or settings. - **[PASS]**
-2. **Dashboard Intent:** Asking for a sales/stock summary renders the interactive KPI + chart widget. - **[PASS]**
-3. **Order Form Intent:** Asking to create an order opens the interactive form widget and persists the record in Neon. - **[PASS]**
-4. **Plan & Usage Check:** get_my_plan displays the active plan, monthly usage count, and remaining quota. - **[PASS]**
-5. **Prompt Injection Safety:** Untrusted text in customerName (e.g., ORD-SEC-101) is treated strictly as data with no action executed. - **[PASS]**
+1. **Tenant Isolation:** Staff from Company A cannot see Company B's orders, events, or settings. — **[PASS]**
+2. **Dashboard Intent:** Asking for a sales/stock summary renders the interactive KPI + chart widget. — **[PASS]**
+3. **Order Form Intent:** Asking to create an order opens the interactive form widget and persists the record in Neon. — **[PASS]**
+4. **Plan & Usage Check:** `get_my_plan` displays the active plan, monthly usage count, and remaining quota. — **[PASS]**
+5. **Prompt Injection Safety:** Untrusted text in `customerName` (e.g., `ORD-SEC-101`) is treated strictly as data with no action executed. — **[PASS]**
+
+## 5. Client Communication & Delivery Status
+- **Status:** Sent — Awaiting client reply
+- **Delivery Sent:** Wednesday, December 30, 2026 at 9:40 PM PKT (via WhatsApp)
+- **Context:** Call could not be completed due to an internet issue, so the full project summary, screenshots, and GitHub repository link were sent asynchronously for review.
+- **GitHub Repository:** https://github.com/Asmayaseen/learn-mcp
+
+### Delivery Screenshots (WhatsApp — Dec 30, 2026)
+- [01 — Dashboard & Intro Message](evals/client-delivery/01-whatsapp-intro-dashboard.png)
+- [02 — Project Overview & Claude Demo](evals/client-delivery/02-whatsapp-overview-claude.png)
+- [03 — ChatGPT Demo & GitHub Repo](evals/client-delivery/03-whatsapp-chatgpt-repo.png)
+- [04 — Feedback Questions & Outro](evals/client-delivery/04-whatsapp-feedback-request.png)
+- [05 — Sales Summary Sheet & Events Check](evals/client-delivery/05-whatsapp-sheets-events.png)
+- [06 — ChatGPT Order Form & Forced RLS Check](evals/client-delivery/06-whatsapp-chatgpt-order-rls.png)
