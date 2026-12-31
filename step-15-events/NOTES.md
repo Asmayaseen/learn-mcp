@@ -33,3 +33,6 @@
   - `list_recent_events`: confirmed all 3 events from Claude for `org_98e2026e-400`.
   - `events_emit_test` (`order.created`): `EVT-B976B874E7F1` (`ORD-TEST-102`, Sara, 25000) — `stored: true`, `duplicate: false`.
   - `events_emit_test` (`sales.threshold_reached`): blocked cross-client duplicate (`emitted: false`, `event: null`).
+
+## Defence Video
+- Link: https://drive.google.com/file/d/1ydHM5UJxlTxPiJwOj0vNLfi74OQlLGUb/view?usp=sharing

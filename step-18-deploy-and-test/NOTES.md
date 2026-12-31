@@ -16,3 +16,6 @@
 - What I learned: Separate environments, release review rules, rollback plans, and cross-client test plans make production MCP deployments much safer.
 - What was hard and how I got past it: Managing clean step-by-step renames and queue creation across steps required careful verification; updating configs consistently and using cf queues create --queue-name resolved it cleanly.
 - What I will learn next: Step 19 — Generative UI: An Intent-Driven Sales Dashboard.
+
+## Defence Video
+- Link: https://drive.google.com/file/d/1pESDu3cbRUnE8oQLjJhQebOT5utAniam/view?usp=sharing
