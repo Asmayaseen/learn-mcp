@@ -41,3 +41,6 @@ After reading *Sell the work, not the software*, the first service I would sell 
 - What I learned: A strong capstone chooses the simplest architecture that solves the client's real problem and keeps tenant isolation enforced on the server at every layer.
 - What was hard and how I got past it: Managing clean step-to-step renames, tool schema caching across Claude and ChatGPT, and consistent verification docs required automated scripts and explicit re-connection checks.
 - What I will learn next: Preparing for the PCDV-F / CCDV-F exams in Step 22 and applying this MCP architecture to my own e-commerce brand.
+
+## Defence Video
+- Link: https://drive.google.com/file/d/1C3b2alPhZda9E_5Ek3yraz49JVdqh54b/view?usp=sharing
