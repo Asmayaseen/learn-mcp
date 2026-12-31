@@ -1,22 +1,32 @@
-# Client Communication — Status Log
+# Client Handover: Stockroom Inventory (step-21-capstone-mcp-app)
 
-## Current Status
+## 1. Discovery Notes (30-min Interview Summary)
+- Small distributors and retailers currently track stock and supplier reorders across spreadsheets and WhatsApp messages.
+- Pain points: stockouts on fast-moving items, no visibility into open purchase orders, and manual errors during stock counts.
+- Goal: Staff and managers want to check stock, draft reorders, and review sales/inventory inside Claude and ChatGPT with zero extra software training.
+
+## 2. One-Page Proposal
+- **In Scope:** Multi-tenant remote MCP server on Cloudflare Workers, Better Auth (D1) organization sign-in, Neon Postgres (3NF + RLS) tenant isolation, intent-driven widgets (stock/sales table, reorder form, dashboard chart), security hardening, and cross-client support (Claude & ChatGPT).
+- **Out of Scope:** Public e-commerce storefront, barcode hardware drivers, and automated bank payouts.
+
+## 3. Suggested Pricing (Monthly)
+- **Price:** $49/month per company (Pro tier).
+- **Cost Basis:** Cloudflare Workers + D1 + KV + Queues (~$5–$10/mo base) and Neon Postgres (~$19/mo shared tier), leaving healthy margin while plan limits cap runaway usage.
+
+## 4. Demo Feedback & Five Acceptance Tests
+1. **Tenant Isolation:** Staff from Company A cannot see Company B's orders, events, or settings. — **[PASS]**
+2. **Dashboard Intent:** Asking for a sales/stock summary renders the interactive KPI + chart widget. — **[PASS]**
+3. **Order Form Intent:** Asking to create an order opens the interactive form widget and persists the record in Neon. — **[PASS]**
+4. **Plan & Usage Check:** `get_my_plan` displays the active plan, monthly usage count, and remaining quota. — **[PASS]**
+5. **Prompt Injection Safety:** Untrusted text in `customerName` (e.g., `ORD-SEC-101`) is treated strictly as data with no action executed. — **[PASS]**
+
+## 5. Client Communication & Delivery Status
 - **Status:** Sent — Awaiting client reply
 - **Delivery Sent:** Wednesday, December 30, 2026 at 9:40 PM PKT (via WhatsApp)
 - **Context:** Call could not be completed due to an internet issue, so the full project summary, screenshots, and GitHub repository link were sent asynchronously for review.
+- **GitHub Repository:** https://github.com/Asmayaseen/learn-mcp
 
-## What Was Sent
-1. **Project Overview:** Multi-tenant Stockroom Inventory MCP Server (`learn-mcp-step-21`) built on Cloudflare Workers, Better Auth (D1), and Neon Postgres (Forced RLS + `pgvector`).
-2. **Claude Live Demo (Earlier Test Run):**
-   - `get_sales_summary` interactive Sales Analytics Dashboard (`asmayaseen9960 Studio`) & auto-generated `Sales summary 2026` spreadsheet.
-   - Semantic Policy Search & Abstention (return/refund rules and out-of-scope query `"international spaceship shipping"`).
-   - Tenant Isolation & Security Defense (`list_recent_events` scoped to `org_98e2026e-400`, plus prompt injection text in `ORD-SEC-101` treated safely as data).
-3. **ChatGPT Live Demo (Latest Run):**
-   - Interactive New Sales Order form saving real orders (`ORD-4077` for Clifton Mart, `CUST-04` — Karachi, USD 6,800.00; duplicate alert verified on `ORD-8390`).
-   - Forced Row-Level Security (RLS) schema check across 6 normalized tables (`customers`, `orders`, `order_items`, `products`, `categories`, `company_settings`).
-4. **GitHub Repository:** https://github.com/Asmayaseen/learn-mcp (25 tags from `step-00-done` to `step-21-done`, screenshots, and `evals/` folder with 10/10 in-scope + 2/2 abstentions).
-
-## Delivery Screenshots (WhatsApp — Dec 30, 2026)
+### Delivery Screenshots (WhatsApp — Dec 30, 2026)
 - [01 — Dashboard & Intro Message](step-21-capstone-mcp-app/evals/client-delivery/01-whatsapp-intro-dashboard.png)
 - [02 — Project Overview & Claude Demo](step-21-capstone-mcp-app/evals/client-delivery/02-whatsapp-overview-claude.png)
 - [03 — ChatGPT Demo & GitHub Repo](step-21-capstone-mcp-app/evals/client-delivery/03-whatsapp-chatgpt-repo.png)
@@ -24,10 +34,11 @@
 - [05 — Sales Summary Sheet & Events Check](step-21-capstone-mcp-app/evals/client-delivery/05-whatsapp-sheets-events.png)
 - [06 — ChatGPT Order Form & Forced RLS Check](step-21-capstone-mcp-app/evals/client-delivery/06-whatsapp-chatgpt-order-rls.png)
 
-## Feedback Questions Asked
-- How was the UX of the Order Entry Form and Sales Analytics Dashboard?
-- Thoughts on the multi-tenant security, prompt injection defense, and policy abstention?
-- Any one feature or improvement to consider for the next version?
+## 6. Cross-Client Manual Test Plan — learn-mcp-step-21
 
-## Next Steps
-- Update this file with the client's reply, feedback, or sign-off once received.
+| Check | claude.ai | Claude Desktop | ChatGPT |
+| :--- | :--- | :--- | :--- |
+| Connect `/mcp` URL | PASS | Pending | PASS |
+| `list_recent_events` returns 5 events | PASS | Pending | PASS |
+| `events_subscribe` blocks `https://localhost/hook` | PASS | Pending | PASS |
+| `answer_business_question` returns `recent_orders` | PASS | Pending | PASS |
