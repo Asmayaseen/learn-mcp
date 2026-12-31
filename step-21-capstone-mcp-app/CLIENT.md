@@ -21,6 +21,7 @@
 5. **Prompt Injection Safety:** Untrusted text in `customerName` (e.g., `ORD-SEC-101`) is treated strictly as data with no action executed. — **[PASS]**
 
 ## 5. Client Communication & Delivery Status
+- **Note:** Fresh Claude screenshots were also captured and verified alongside ChatGPT for the final capstone submission.
 - **Status:** Sent — Awaiting client reply
 - **Delivery Sent:** Wednesday, December 30, 2026 at 9:40 PM PKT (via WhatsApp)
 - **Context:** Call could not be completed due to an internet issue, so the full project summary, screenshots, and GitHub repository link were sent asynchronously for review.
