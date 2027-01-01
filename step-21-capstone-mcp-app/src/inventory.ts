@@ -113,14 +113,19 @@ export async function addStock(
   orgId: string,
   userId: string,
   input: z.infer<typeof AddStockSchema>,
+  options?: { preserveReorderPoint?: boolean },
 ) {
+  const reorderUpdate = options?.preserveReorderPoint
+    ? "stock_levels.reorder_point"
+    : "EXCLUDED.reorder_point";
+
   const stockRes = await client.query(
     `INSERT INTO stock_levels (sku, org_id, location, quantity, reorder_point, updated_at)
      VALUES ($1, $2, $3, $4, $5, NOW())
      ON CONFLICT (org_id, sku, location)
      DO UPDATE SET
        quantity = stock_levels.quantity + EXCLUDED.quantity,
-       reorder_point = EXCLUDED.reorder_point,
+       reorder_point = ${reorderUpdate},
        updated_at = NOW()
      RETURNING sku, org_id, location, quantity, reorder_point, updated_at`,
     [input.sku, orgId, input.location, input.quantity, input.reorderPoint],
@@ -264,13 +269,19 @@ export async function receiveDelivery(
   );
 
   for (const item of itemsRes.rows) {
-    await addStock(client, orgId, userId, {
-      sku: item.sku,
-      location: input.location,
-      quantity: Number(item.quantity),
-      reorderPoint: 10,
-      reason: `po_delivery:${input.poId}`,
-    });
+    await addStock(
+      client,
+      orgId,
+      userId,
+      {
+        sku: item.sku,
+        location: input.location,
+        quantity: Number(item.quantity),
+        reorderPoint: 10,
+        reason: `po_delivery:${input.poId}`,
+      },
+      { preserveReorderPoint: true },
+    );
   }
 
   await client.query(
