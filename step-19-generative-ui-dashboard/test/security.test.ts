@@ -10,8 +10,8 @@ import {
 } from "../src/security";
 import { validateWebhookUrl } from "../src/events";
 
-const ISSUER = "https://learn-mcp-step-19.asmayaseen.workers.dev";
-const AUDIENCE = "https://learn-mcp-step-19.asmayaseen.workers.dev/mcp";
+const ISSUER = "https://learn-mcp-step-21.asmayaseen.workers.dev";
+const AUDIENCE = "https://learn-mcp-step-21.asmayaseen.workers.dev/mcp";
 const SECRET = "test-hmac-secret-32-bytes-minimum-123456";
 
 describe("Security Hardening (Step 16)", () => {

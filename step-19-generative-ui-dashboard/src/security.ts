@@ -1,4 +1,4 @@
-﻿// Core security hardening helpers for learn-mcp-step-19.
+﻿// Core security hardening helpers for learn-mcp-step-21.
 // Covers: token iss/aud/exp validation, per-tool scopes, HMAC-sealed
 // confirmation requestState, untrusted data handling, rate limiting,
 // and secret-free audit logging.

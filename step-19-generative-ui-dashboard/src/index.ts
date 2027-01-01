@@ -1,4 +1,4 @@
-import { handleTasksGet, handleTasksCancel, handleTasksUpdate } from "./tasks";
+﻿import { handleTasksGet, handleTasksCancel, handleTasksUpdate } from "./tasks";
 import {
   createEventId,
   listRecentEvents,
@@ -9,7 +9,7 @@ import {
   type EventSubscription,
 } from "./events";
 
-﻿import {
+ï»¿import {
   createStockroomSkillsExtension,
   type CompanyPlaybookData,
 } from "./skills";
@@ -23,6 +23,11 @@ import {
     type OrderImportMessage,
 } from "./imports.ts";
 export { UserState };
+import {
+  sealConfirmationState,
+  verifyConfirmationState,
+  emitAuditLog,
+} from "./security";
 import { SalesReportWorkflow } from "./sales-report-workflow.ts";
 export { SalesReportWorkflow };
 import { requireMcpAuth } from "@better-auth/mcp";
@@ -2571,6 +2576,7 @@ export default {
 		);
 	},
 };
+
 
 
 
