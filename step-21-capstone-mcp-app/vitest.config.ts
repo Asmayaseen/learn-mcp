@@ -1,4 +1,4 @@
-import { cloudflareTest } from "@cloudflare/vitest-plugin";
+﻿import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vite-plus";
 
 const nodeBuiltins = [
@@ -28,7 +28,7 @@ export default defineConfig({
 				plugins: [cloudflareTest({ config: true })],
 				test: {
 					name: "worker",
-					include: ["test/index.test.ts", "test/security.test.ts", "test/tenancy/membership-lifecycle.test.ts"],
+					include: ["test/index.test.ts", "test/security.test.ts", "test/billing.test.ts", "test/tenancy/membership-lifecycle.test.ts"],
 					deps: {
 						optimizer: {
 							ssr: {
@@ -53,3 +53,4 @@ export default defineConfig({
 		],
 	},
 });
+
