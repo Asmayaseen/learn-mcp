@@ -9,7 +9,7 @@ import {
   type EventSubscription,
 } from "./events";
 
-﻿import {
+import {
   createStockroomSkillsExtension,
   type CompanyPlaybookData,
 } from "./skills";
@@ -23,6 +23,12 @@ import {
     type OrderImportMessage,
 } from "./imports.ts";
 export { UserState };
+import {
+  sealConfirmationState,
+  verifyConfirmationState,
+  emitAuditLog,
+} from "./security";
+
 import { SalesReportWorkflow } from "./sales-report-workflow.ts";
 export { SalesReportWorkflow };
 import { requireMcpAuth } from "@better-auth/mcp";
@@ -1687,7 +1693,12 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
             title: "Clear Draft Order",
             description:
                 "Delete the signed-in user's current draft order from their UserState Durable Object. Enforces a 20/min per-user write rate limit.",
-            inputSchema: z.object({}),
+            inputSchema: z.object({
+                confirmationToken: z
+                    .string()
+                    .optional()
+                    .describe("Sealed confirmation token returned on the first call to confirm clearing the draft."),
+            }),
             annotations: {
                 title: "Clear Draft Order",
                 readOnlyHint: false,
@@ -1696,12 +1707,69 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
                 openWorldHint: false,
             },
         },
-        async () => {
+        async ({ confirmationToken }) => {
             const limited = await enforceWriteRateLimit(env, caller);
             if (limited) return limited;
 
+            const secret = (env as { BETTER_AUTH_SECRET?: string }).BETTER_AUTH_SECRET || "dev-confirmation-secret";
+            if (!confirmationToken) {
+                const token = await sealConfirmationState(secret, {
+                    orgId: caller.orgId,
+                    userId: caller.userId,
+                    tool: "clear_draft",
+                    args: {},
+                });
+                emitAuditLog({
+                    userId: caller.userId,
+                    orgId: caller.orgId,
+                    tool: "clear_draft",
+                    status: "denied",
+                    durationMs: 0,
+                });
+                return {
+                    content: [
+                        {
+                            type: "text",
+                            text: "Confirmation required to clear your draft order. Re-call clear_draft with the returned confirmationToken to proceed.",
+                        },
+                    ],
+                    structuredContent: { requiresConfirmation: true, confirmationToken: token },
+                };
+            }
+
+            const verification = await verifyConfirmationState(
+                secret,
+                confirmationToken,
+                {
+                    orgId: caller.orgId,
+                    userId: caller.userId,
+                    tool: "clear_draft",
+                    args: {},
+                },
+            );
+            if (!verification.ok) {
+                emitAuditLog({
+                    userId: caller.userId,
+                    orgId: caller.orgId,
+                    tool: "clear_draft",
+                    status: "denied",
+                    durationMs: 0,
+                });
+                return {
+                    isError: true,
+                    content: [{ type: "text", text: `Invalid or expired confirmationToken: ${verification.error}` }],
+                };
+            }
+
             const stub = getUserStateStub(env, caller);
             const result = await stub.clearDraft();
+            emitAuditLog({
+                userId: caller.userId,
+                orgId: caller.orgId,
+                tool: "clear_draft",
+                status: "ok",
+                durationMs: 0,
+            });
             return {
                 content: [
                     {
@@ -2114,6 +2182,13 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
         async ({ taskId }) => {
             const isAdmin = caller.role === "admin" || caller.role === "owner";
             const res = await handleTasksCancel(env, taskId.trim(), caller.userId, caller, isAdmin);
+            emitAuditLog({
+                userId: caller.userId,
+                orgId: caller.orgId,
+                tool: "tasks_cancel",
+                status: res.ok ? "ok" : "error",
+                durationMs: 0,
+            });
             if (!res.ok) {
                 return {
                     isError: true,
