@@ -28,6 +28,23 @@ import {
   verifyConfirmationState,
   emitAuditLog,
 } from "./security";
+import {
+  CreateSupplierSchema,
+  AddStockSchema,
+  MoveStockSchema,
+  CreatePurchaseOrderSchema,
+  ApprovePurchaseOrderSchema,
+  ReceiveDeliverySchema,
+  createSupplier,
+  listSuppliers,
+  listStockLevels,
+  addStock,
+  moveStock,
+  createPurchaseOrder,
+  approvePurchaseOrder,
+  receiveDelivery,
+} from "./inventory";
+
 
 import { SalesReportWorkflow } from "./sales-report-workflow.ts";
 export { SalesReportWorkflow };
@@ -1601,6 +1618,178 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
         },
     );
 
+
+    // --- Step 4 (Capstone): Real Inventory Tools (RLS-protected) ---
+    server.registerTool(
+        "create_supplier",
+        {
+            title: "Create Supplier",
+            description: "Register a new supplier for the signed-in company (tenant-isolated via RLS).",
+            inputSchema: CreateSupplierSchema,
+            annotations: { title: "Create Supplier", readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+        },
+        async (input) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            const supplier = await forTenant(env, caller.orgId, (client) => createSupplier(client, caller.orgId, input));
+            emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "create_supplier", status: "ok", durationMs: 0 });
+            return {
+                content: [{ type: "text", text: `Supplier ${input.supplierId} (${input.name}) created.` }],
+                structuredContent: supplier,
+            };
+        },
+    );
+
+    server.registerTool(
+        "list_suppliers",
+        {
+            title: "List Suppliers",
+            description: "List all suppliers registered for the signed-in company.",
+            inputSchema: z.object({}),
+            annotations: { title: "List Suppliers", readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        },
+        async () => {
+            const suppliers = await forTenant(env, caller.orgId, (client) => listSuppliers(client, caller.orgId));
+            return {
+                content: [{ type: "text", text: `Found ${suppliers.length} supplier(s).` }],
+                structuredContent: { suppliers },
+            };
+        },
+    );
+
+    server.registerTool(
+        "list_stock_levels",
+        {
+            title: "List Stock Levels",
+            description: "View current stock levels across warehouse locations. Set lowStockOnly=true to see SKUs at or below reorder point.",
+            inputSchema: z.object({
+                lowStockOnly: z.boolean().optional().default(false),
+            }),
+            annotations: { title: "List Stock Levels", readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+        },
+        async ({ lowStockOnly }) => {
+            const stock = await forTenant(env, caller.orgId, (client) => listStockLevels(client, caller.orgId, lowStockOnly));
+            return {
+                content: [{ type: "text", text: `Found ${stock.length} stock record(s).` }],
+                structuredContent: { stock },
+            };
+        },
+    );
+
+    server.registerTool(
+        "add_stock",
+        {
+            title: "Add Stock",
+            description: "Add inventory quantity for a SKU at a warehouse location and record a stock movement.",
+            inputSchema: AddStockSchema,
+            annotations: { title: "Add Stock", readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+        },
+        async (input) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            const res = await forTenant(env, caller.orgId, (client) => addStock(client, caller.orgId, caller.userId, input));
+            emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "add_stock", status: "ok", durationMs: 0 });
+            return {
+                content: [{ type: "text", text: `Added ${input.quantity} of ${input.sku} to ${input.location} (movement ${res.movementId}).` }],
+                structuredContent: res,
+            };
+        },
+    );
+
+    server.registerTool(
+        "move_stock",
+        {
+            title: "Move Stock",
+            description: "Transfer stock quantity for a SKU between two warehouse locations atomically and log a movement.",
+            inputSchema: MoveStockSchema,
+            annotations: { title: "Move Stock", readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+        },
+        async (input) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            try {
+                const res = await forTenant(env, caller.orgId, (client) => moveStock(client, caller.orgId, caller.userId, input));
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "move_stock", status: "ok", durationMs: 0 });
+                return {
+                    content: [{ type: "text", text: `Moved ${input.quantity} of ${input.sku} from ${input.fromLocation} to ${input.toLocation} (movement ${res.movementId}).` }],
+                    structuredContent: res,
+                };
+            } catch (err) {
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "move_stock", status: "error", durationMs: 0 });
+                return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
+            }
+        },
+    );
+
+    server.registerTool(
+        "create_purchase_order",
+        {
+            title: "Create Purchase Order",
+            description: "Create a draft purchase order (PO) for a supplier with one or more line items.",
+            inputSchema: CreatePurchaseOrderSchema,
+            annotations: { title: "Create Purchase Order", readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+        },
+        async (input) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            const res = await forTenant(env, caller.orgId, (client) => createPurchaseOrder(client, caller.orgId, caller.userId, input));
+            emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "create_purchase_order", status: "ok", durationMs: 0 });
+            return {
+                content: [{ type: "text", text: `Purchase order ${input.poId} created in draft status with ${res.itemCount} item(s).` }],
+                structuredContent: res,
+            };
+        },
+    );
+
+    server.registerTool(
+        "approve_purchase_order",
+        {
+            title: "Approve Purchase Order",
+            description: "Approve a draft purchase order (admin/owner role recommended).",
+            inputSchema: ApprovePurchaseOrderSchema,
+            annotations: { title: "Approve Purchase Order", readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+        },
+        async ({ poId }) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            try {
+                const po = await forTenant(env, caller.orgId, (client) => approvePurchaseOrder(client, caller.orgId, caller.userId, poId));
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "approve_purchase_order", status: "ok", durationMs: 0 });
+                return {
+                    content: [{ type: "text", text: `Purchase order ${poId} approved.` }],
+                    structuredContent: po,
+                };
+            } catch (err) {
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "approve_purchase_order", status: "error", durationMs: 0 });
+                return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
+            }
+        },
+    );
+
+    server.registerTool(
+        "receive_delivery",
+        {
+            title: "Receive Delivery",
+            description: "Receive a delivery for an approved purchase order, incrementing stock levels and logging movements.",
+            inputSchema: ReceiveDeliverySchema,
+            annotations: { title: "Receive Delivery", readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+        },
+        async (input) => {
+            const limited = await enforceWriteRateLimit(env, caller);
+            if (limited) return limited;
+            try {
+                const res = await forTenant(env, caller.orgId, (client) => receiveDelivery(client, caller.orgId, caller.userId, input));
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "receive_delivery", status: "ok", durationMs: 0 });
+                return {
+                    content: [{ type: "text", text: `Delivery ${input.deliveryId} received for PO ${input.poId} (${res.receivedItems} item(s) stocked at ${input.location}).` }],
+                    structuredContent: res,
+                };
+            } catch (err) {
+                emitAuditLog({ userId: caller.userId, orgId: caller.orgId, tool: "receive_delivery", status: "error", durationMs: 0 });
+                return { isError: true, content: [{ type: "text", text: (err as Error).message }] };
+            }
+        },
+    );
 
     // --- Step 11: Per-User Draft Order Tools (Durable Objects) ---
     server.registerTool(
