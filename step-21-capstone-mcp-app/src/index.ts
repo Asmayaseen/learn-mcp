@@ -1651,7 +1651,7 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
         async () => {
             const suppliers = await forTenant(env, caller.orgId, (client) => listSuppliers(client, caller.orgId));
             return {
-                content: [{ type: "text", text: `Found ${suppliers.length} supplier(s).` }],
+                content: [{ type: "text", text: suppliers.length === 0 ? "Found 0 supplier(s)." : `Found ${suppliers.length} supplier(s):\n${JSON.stringify(suppliers, null, 2)}` }],
                 structuredContent: { suppliers },
             };
         },
@@ -1670,7 +1670,7 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
         async ({ lowStockOnly }) => {
             const stock = await forTenant(env, caller.orgId, (client) => listStockLevels(client, caller.orgId, lowStockOnly));
             return {
-                content: [{ type: "text", text: `Found ${stock.length} stock record(s).` }],
+                content: [{ type: "text", text: stock.length === 0 ? "Found 0 stock record(s)." : `Found ${stock.length} stock record(s):\n${JSON.stringify(stock, null, 2)}` }],
                 structuredContent: { stock },
             };
         },
@@ -1919,7 +1919,7 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
                     content: [
                         {
                             type: "text",
-                            text: "Confirmation required to clear your draft order. Re-call clear_draft with the returned confirmationToken to proceed.",
+                            text: `Confirmation required to clear your draft order. Re-call clear_draft with confirmationToken: ${token}`,
                         },
                     ],
                     structuredContent: { requiresConfirmation: true, confirmationToken: token },
