@@ -14,7 +14,7 @@ export default defineConfig({
             HYPERDRIVE: bindings.hyperdrive({
                 id: "feb6b94f8a354f2b91831bf276d8a0a0",
                 dev: {
-                    connectionString: "postgresql://stockroom_connector:stockroom_conn_step06_pw@ep-rough-art-ai7mrgzw.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
+                    connectionString: process.env.DATABASE_URL ?? "postgresql://stockroom_connector:SET_IN_SECRET@ep-rough-art-ai7mrgzw.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
                 },
             }),
             DATABASE_URL: bindings.secret(),

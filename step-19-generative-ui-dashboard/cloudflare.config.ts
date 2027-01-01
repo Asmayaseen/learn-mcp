@@ -49,7 +49,7 @@ export default defineConfig({
                 id: "d66011e2b2a04d3fbcb39b721f197832",
                 dev: {
                     connectionString:
-                        "postgresql://stockroom_connector:stockroom_conn_step06_pw@ep-bitter-meadow-ai0wrrco.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
+                        process.env.DATABASE_URL ?? "postgresql://stockroom_connector:SET_IN_SECRET@ep-bitter-meadow-ai0wrrco.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
                 },
             }),
             BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-19.asmayaseen.workers.dev"),

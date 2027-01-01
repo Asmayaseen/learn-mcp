@@ -21,7 +21,7 @@ function loadDevVars(): Record<string, string> {
 function asConnectorUrl(ownerUrl: string): string {
 	const u = new URL(ownerUrl);
 	u.username = "stockroom_connector";
-	u.password = "stockroom_conn_step06_pw";
+	u.password = process.env.STOCKROOM_DB_PASSWORD ?? "";
 	return u.toString();
 }
 

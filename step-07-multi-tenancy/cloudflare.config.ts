@@ -18,14 +18,14 @@ export default defineConfig({
 				id: "3a8e9e1479b94d4fb2d36cbdb5290540",
 				dev: {
 					connectionString:
-						"postgresql://stockroom_connector:stockroom_conn_step06_pw@ep-flat-band-aitupv1l.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
+						process.env.DATABASE_URL ?? "postgresql://stockroom_connector:SET_IN_SECRET@ep-flat-band-aitupv1l.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
 				},
 			}),
 			HYPERDRIVE_ENTERPRISE: bindings.hyperdrive({
 				id: "290551af52a0466c82729a4115220cf6",
 				dev: {
 					connectionString:
-						"postgresql://stockroom_connector:stockroom_conn_step06_pw@ep-jolly-hill-ailfyq2r.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
+						process.env.DATABASE_URL ?? "postgresql://stockroom_connector:SET_IN_SECRET@ep-jolly-hill-ailfyq2r.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require",
 				},
 			}),
 			BETTER_AUTH_URL: bindings.text("https://learn-mcp-step-07-v2.asmayaseen.workers.dev"),

@@ -79,7 +79,7 @@ describe("Step 07 Security & Query Audit", () => {
 			// 3. Connect as least-privilege stockroom_connector role and run cross-tenant matrix
 			const connUrl = new URL(dbUrl);
 			connUrl.username = "stockroom_connector";
-			connUrl.password = "stockroom_conn_step06_pw";
+			connUrl.password = process.env.STOCKROOM_DB_PASSWORD ?? "";
 			const tenantClient = new pg.Client({ connectionString: connUrl.toString() });
 			await tenantClient.connect();
 
