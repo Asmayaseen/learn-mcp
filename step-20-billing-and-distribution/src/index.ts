@@ -485,12 +485,16 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
 			};
 			const tier = (caller.tier || "free").toLowerCase();
 			const activePlan = tier === "enterprise" ? plans.team : tier === "pro" ? plans.pro : plans.free;
-			const usageKey = `usage:${caller.orgId}:${month}`;
-			const rawUsed = await env.SETTINGS_KV.get(usageKey);
-			const toolCallsUsed = rawUsed ? Number(rawUsed) || 0 : 0;
-			const nextUsed = toolCallsUsed + 1;
-			await env.SETTINGS_KV.put(usageKey, String(nextUsed));
-			const remainingToolCalls = Math.max(0, activePlan.monthlyToolLimit - nextUsed);
+			const planKey: BillingPlan = tier === "enterprise" ? "enterprise" : tier === "pro" ? "pro" : "free";
+const usage = await checkAndIncrementUsage(env.SETTINGS_KV, caller.orgId);
+if (!usage.allowed) {
+  return {
+    isError: true,
+    content: [{ type: "text", text: `Monthly tool limit reached (${usage.used}/${usage.limit}) for plan "${planKey}". Upgrade via /api/billing/checkout.` }],
+  };
+}
+const nextUsed = usage.used;
+const remainingToolCalls = usage.remaining;
 			const planData = {
 				orgId: caller.orgId,
 				orgName: caller.orgName,
