@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports, triggers } from "cf/config";
+﻿import { bindings, defineConfig, exports, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
@@ -8,7 +8,7 @@ export default defineConfig({
         entrypoint,
         exports: {
             UserState: exports.durableObject({ storage: "sqlite" }),
-            SalesReportWorkflow: exports.workflow({ name: "generate_sales_report" }),
+            SalesReportWorkflow: exports.workflow({ name: "step21_generate_sales_report" }),
         },
         triggers: [
             triggers.queue({
@@ -27,10 +27,10 @@ export default defineConfig({
         ],
         env: {
             AUTH_DB: bindings.d1({
-                id: "2dd12fe2-87a7-49d2-8044-bfde23839308",
+                id: "92797713-23ea-4c55-afbf-8c0b22ea62ea",
             }),
             SETTINGS_KV: bindings.kv({
-                id: "2a79a65f6bf54be88278be57bf95ca4f",
+                id: "84d9e9d4aa654650a870b804e430fb7b",
             }),
             AI: bindings.ai(),
             USER_STATE: bindings.durableObject({
@@ -41,7 +41,7 @@ export default defineConfig({
                 name: "learn-mcp-step-21-order-imports",
             }),
             SALES_REPORT_WORKFLOW: bindings.workflow({
-                name: "generate_sales_report",
+                name: "step21_generate_sales_report",
                 worker: "learn-mcp-step-21",
                 exportName: "SalesReportWorkflow",
             }),
@@ -57,5 +57,3 @@ export default defineConfig({
         },
     },
 });
-
-
