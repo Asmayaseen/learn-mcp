@@ -35,3 +35,8 @@
 - [04 — Feedback Questions & Outro](evals/client-delivery/04-whatsapp-feedback-request.png)
 - [05 — Sales Summary Sheet & Events Check](evals/client-delivery/05-whatsapp-sheets-events.png)
 - [06 — ChatGPT Order Form & Forced RLS Check](evals/client-delivery/06-whatsapp-chatgpt-order-rls.png)
+## 6. Live Deployment & Demo Video
+- **Live Worker URL:** https://learn-mcp-step-21.asmayaseen.workers.dev
+- **Worker Version ID:** `a38e1f47-6269-43fa-9a3d-ff0e13e94d4e` (deployed via `cf deploy`, Jan 1, 2027)
+- **Live Neon DB (`neondb`):** Migration `011_inventory.sql` executed and verified — 6 tables (`suppliers`, `stock_levels`, `stock_movements`, `purchase_orders`, `purchase_order_items`, `deliveries`) active with Forced RLS (`rowsecurity = true`).
+- **3-Minute Capstone Demo Video:** https://drive.google.com/file/d/1C3b2alPhZda9E_5Ek3yraz49JVdqh54b/view?usp=sharing (also referenced in `NOTES.md`)
