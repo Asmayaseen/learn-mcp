@@ -1,4 +1,4 @@
-# Client Handover: Stockroom Inventory (step-21-capstone-mcp-app)
+﻿# Client Handover: Stockroom Inventory (step-21-capstone-mcp-app)
 
 ## 1. Discovery Notes (30-min Interview Summary)
 - Small distributors and retailers currently track stock and supplier reorders across spreadsheets and WhatsApp messages.
@@ -35,8 +35,10 @@
 - [04 — Feedback Questions & Outro](evals/client-delivery/04-whatsapp-feedback-request.png)
 - [05 — Sales Summary Sheet & Events Check](evals/client-delivery/05-whatsapp-sheets-events.png)
 - [06 — ChatGPT Order Form & Forced RLS Check](evals/client-delivery/06-whatsapp-chatgpt-order-rls.png)
+
 ## 6. Live Deployment & Demo Video
 - **Live Worker URL:** https://learn-mcp-step-21.asmayaseen.workers.dev
-- **Worker Version ID:** `a38e1f47-6269-43fa-9a3d-ff0e13e94d4e` (deployed via `cf deploy`, Jan 1, 2027)
-- **Live Neon DB (`neondb`):** Migration `011_inventory.sql` executed and verified — 6 tables (`suppliers`, `stock_levels`, `stock_movements`, `purchase_orders`, `purchase_order_items`, `deliveries`) active with Forced RLS (`rowsecurity = true`).
+- **Worker Version ID:** `29e7b986-af41-423b-a03b-b5abf16ec5c2` (deployed Jan 1, 2027; text-response patch active)
+- **Live Neon DB (`neondb`):** Migrations `011_inventory.sql` (6 inventory tables) and `012_tenants_and_sales_reports.sql` (`tenants`, `sales_reports`) tracked with Forced RLS (`rowsecurity = true`).
+- **Live Eval Record:** `inventory-eval-results.md` — 22/22 prompts PASS (D1 + Neon Forced RLS + HMAC tamper rejection).
 - **3-Minute Capstone Demo Video:** https://drive.google.com/file/d/1C3b2alPhZda9E_5Ek3yraz49JVdqh54b/view?usp=sharing (also referenced in `NOTES.md`)
