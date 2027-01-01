@@ -105,7 +105,7 @@ async function runInTenantTx<T>(
     return withPgClient(connStr, async (client) => {
         await client.query("BEGIN");
         try {
-            await client.query("SELECT set_config('app.current_org_id', $1, true)", [ctx.orgId]);
+            await client.query("SELECT set_config('app.tenant_id', $1, true)", [ctx.orgId]);
             const result = await fn(client);
             await client.query("COMMIT");
             return result;
@@ -290,7 +290,7 @@ async function markImportRefused(
     await withPgClient(connStr, async (client) => {
         await client.query("BEGIN");
         try {
-            await client.query("SELECT set_config('app.current_org_id', $1, true)", [orgId]);
+            await client.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
             await client.query(
                 `UPDATE imports
                  SET status = 'refused', refused_reason = $3, updated_at = NOW()
@@ -401,7 +401,7 @@ export async function handleOrderImportQueue(
                     }
 
                     const prodRes = await client.query<{ unit_price: string }>(
-                        `SELECT unit_price::text FROM products WHERE product_id = $1 AND org_id = $2 LIMIT 1`,
+                        `SELECT catalog_price::text AS unit_price FROM products WHERE product_id = $1 AND org_id = $2 LIMIT 1`,
                         [r.productId, tenantCtx.orgId],
                     );
                     if ((prodRes.rowCount ?? 0) === 0) {
@@ -470,7 +470,7 @@ export async function handleOrderImportDlq(
             await withPgClient(connStr, async (client) => {
                 await client.query("BEGIN");
                 try {
-                    await client.query("SELECT set_config('app.current_org_id', $1, true)", [envelope.orgId]);
+                    await client.query("SELECT set_config('app.tenant_id', $1, true)", [envelope.orgId]);
                     for (const r of rows) {
                         await client.query(
                             `INSERT INTO import_rows (import_id, row_number, org_id, status, error_reason)

@@ -227,9 +227,12 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<
       });
 
       await step.do("publish-or-refuse-report", async () => {
-        const finalStatus = approvalEvent.payload?.approved
-          ? "published"
-          : "rejected";
+        const rawPayload = ((approvalEvent as any)?.payload ?? approvalEvent) as Record<string, any>;
+        const isApproved =
+          rawPayload?.approved === true ||
+          rawPayload?.decision === "approve" ||
+          rawPayload?.decision === "approved";
+        const finalStatus = isApproved ? "published" : "rejected";
         await forTenant(this.env as any, tenant, async (client) => {
           await client.query(
             `UPDATE sales_reports
@@ -239,8 +242,8 @@ export class SalesReportWorkflow extends WorkflowEntrypoint<
               tenant.orgId,
               runId,
               finalStatus,
-              approvalEvent.payload?.approverUserId ?? null,
-              approvalEvent.payload?.note ?? null,
+              rawPayload?.approverUserId ?? null,
+              rawPayload?.note ?? null,
             ]
           );
         });

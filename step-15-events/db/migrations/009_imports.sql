@@ -33,12 +33,12 @@ ALTER TABLE import_rows ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS imports_org_isolation ON imports;
 CREATE POLICY imports_org_isolation ON imports
-    USING (org_id = current_setting('app.current_org_id', true))
-    WITH CHECK (org_id = current_setting('app.current_org_id', true));
+    USING (org_id = current_setting('app.tenant_id', true))
+    WITH CHECK (org_id = current_setting('app.tenant_id', true));
 
 DROP POLICY IF EXISTS import_rows_org_isolation ON import_rows;
 CREATE POLICY import_rows_org_isolation ON import_rows
-    USING (org_id = current_setting('app.current_org_id', true))
-    WITH CHECK (org_id = current_setting('app.current_org_id', true));
+    USING (org_id = current_setting('app.tenant_id', true))
+    WITH CHECK (org_id = current_setting('app.tenant_id', true));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON imports, import_rows TO stockroom_connector;
