@@ -941,6 +941,23 @@ function createServer(env: Env, caller: TenantContext, baseURL: string): McpServ
 					};
 				});
 
+				// Emit order.created event after transaction commits
+				try {
+					await recordEvent(env.SETTINGS_KV, {
+						eventId: createEventId(),
+						type: "order.created" as const,
+						occurredAt: new Date().toISOString(),
+						tenant: { orgId: caller.orgId, userId: caller.userId },
+						data: {
+							orderId: created.orderId,
+							total: Number(created.orderTotal),
+							customerName: created.customerName,
+						},
+					});
+				} catch (evtErr) {
+					console.error("Failed to record order.created event:", evtErr);
+				}
+
 				return {
 					content: [
 						{
@@ -2891,9 +2908,3 @@ export default {
 		);
 	},
 };
-
-
-
-
-
-
